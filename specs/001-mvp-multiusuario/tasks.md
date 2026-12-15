@@ -418,10 +418,13 @@
   - Repositorio git inicializado en la rama `main` (sin remoto), commit inicial con T1–T9.
   - `.gitignore` revisado: ignora `.env`, `.env.*` (salvo `.env.example`), `.dev.vars`, `.astro/`, `dist/`, `.wrangler/`, `node_modules/`, `test-results/`, `playwright-report/`, `blob-report/`, `*.age`, `*.sql.age`, `diario-de-estudio-export*.json`, `*.log`, `.DS_Store`, `Thumbs.db`, `.vs/`, `.vscode/` y `.idea/`; no ignora `supabase/seed.sql`, `supabase/migrations/` ni `tests/`.
   - Dominio: `estudiaza.win` comprado en Cloudflare. Región Supabase: Fráncfort (UE).
+  - Repositorio de GitHub creado (privado y vacío): `https://github.com/cirohz01/diario-de-estudio.git`; remoto `origin` configurado en local y rama `main` lista.
+  - Proyecto Supabase `staging` creado en Fráncfort (UE): project ref `ejnvrfwhtewkfijveiap`.
   - README con sección «Entornos y despliegue».
 - Pendiente:
+  - Primer push a `origin` (`main`): falló por autenticación (no hay `gh` instalado ni credenciales guardadas; `GIT_TERMINAL_PROMPT=0` no encuentra usuario). Hay que autenticarse en Git Credential Manager o instalar/autenticar `gh` y repetir `git push -u origin main`.
   - Configurar DNS en Cloudflare (`estudiaza.win` y `auth.estudiaza.win`).
-  - Cuentas ya existentes del usuario: GitHub, Supabase, Cloudflare, Resend y UptimeRobot; healthchecks.io pendiente. Crear el repositorio en GitHub y hacer el primer push.
+  - Cuentas ya existentes del usuario: GitHub, Supabase, Cloudflare, Resend y UptimeRobot; healthchecks.io pendiente porque el usuario no pudo crear cuenta.
   - Proyectos Supabase `staging` y `prod` en Fráncfort, migraciones aplicadas, RLS verificada y `api.max_rows = 100000`.
   - Cloudflare Pages conectado, variables por entorno, preview de staging y producción con aprobación manual.
   - Resend/SMTP en Supabase Auth, SPF/DKIM/DMARC y prueba real en Gmail y Outlook.
