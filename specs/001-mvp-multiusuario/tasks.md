@@ -412,25 +412,30 @@
 
 **Hecho cuando:** producción está en uso, documentada y con copias y alertas funcionando.
 
-**En curso (2026-12-14) — paso local previo**
+**En curso (2026-12-14) — staging: migraciones y verificaciones**
 
 - Hecho:
-  - Repositorio git inicializado en la rama `main` (sin remoto), commit inicial con T1–T9.
+  - Repositorio git en `main` con push correcto a `origin` (`https://github.com/cirohz01/diario-de-estudio.git`, privado): `main...origin/main` sincronizado y `HEAD` = `origin/main` = `632df49`.
   - `.gitignore` revisado: ignora `.env`, `.env.*` (salvo `.env.example`), `.dev.vars`, `.astro/`, `dist/`, `.wrangler/`, `node_modules/`, `test-results/`, `playwright-report/`, `blob-report/`, `*.age`, `*.sql.age`, `diario-de-estudio-export*.json`, `*.log`, `.DS_Store`, `Thumbs.db`, `.vs/`, `.vscode/` y `.idea/`; no ignora `supabase/seed.sql`, `supabase/migrations/` ni `tests/`.
   - Dominio: `estudiaza.win` comprado en Cloudflare. Región Supabase: Fráncfort (UE).
-  - Repositorio de GitHub creado (privado y vacío): `https://github.com/cirohz01/diario-de-estudio.git`; remoto `origin` configurado en local y rama `main` lista.
-  - Proyecto Supabase `staging` creado en Fráncfort (UE): project ref `ejnvrfwhtewkfijveiap`.
+  - Proyecto Supabase staging `ejnvrfwhtewkfijveiap` (`diario-de-estudio-staging`, `eu-central-1`, `ACTIVE_HEALTHY`, Postgres 17.12) enlazado con `npx supabase link`.
+  - Migraciones aplicadas en staging con CLI 3.6.0 (`npx supabase db push --remote --yes`): `0001_esquema`, `0002_rls`, `0003_limites`, `0004_sesiones`. En CLI 3.6 `db push` apunta por defecto a **local**; hay que pasar `--remote` (la CLI etiqueta el proyecto enlazado como «production» porque no hay ramas; es staging). `seed.sql` no se aplicó.
+  - Verificado por SQL en staging: 5 tablas en `public` (`usuarios`, `sesiones_estudio`, `objetivos`, `limites`, `recuperaciones`) con RLS activo; 7 políticas RLS (todas para `authenticated`, ninguna para `anon`); triggers `preparar_sesion`, `preparar_objetivo` y `sincronizar_usuario` (en `auth.users`); `EXECUTE` de `consumir_limite` y `limpiar_sesiones_inactivas` solo para `service_role` (rechazado a `anon` y `authenticated`); `anon` sin privilegios de tabla; `authenticated` sin acceso a `limites` ni `recuperaciones`.
+  - `pg_cron` 1.6.4 disponible en el plan Free: extensión instalada y trabajo `limpiar-sesiones` (`17 3 * * *`) activo. `cron.job_run_details` aún vacío (primera ejecución a las 03:17 UTC). No hace falta adaptar migraciones.
+  - RLS real con dos usuarios verificada en staging dentro de una transacción revertida (Ana y Bruno temporales con `set local role authenticated` y `request.jwt.claims`): Ana ve 1 sesión propia, 0 de Bruno, 1 objetivo y 1 usuario; un `insert` con `usuario_id` de Bruno se rechaza con `42501`; un `update` de sesión se rechaza con `42501`; Bruno ve 1 sesión propia, 0 objetivos y 1 usuario. Tras el rollback, `auth.users`, `usuarios`, `sesiones_estudio`, `objetivos`, `limites` y `recuperaciones` quedan a 0.
+  - Configuración remota: `supabase/config.jsonc` es solo local (no se aplica en remoto). `npx supabase config diff --remote` muestra 17 diferencias; relevantes: `api.max_rows` remoto 1000 frente a 100000 local; `auth.site_url` remoto `http://localhost:3000`; `additional_redirect_urls` vacío; asuntos y plantillas de correo en inglés por defecto; `otp_expiry` 3600 frente a 86400; `otp_length` 8 frente a 6; `max_frequency` 1m frente a 1s; MFA TOTP activo en remoto. La CLI 3.6 tiene `config push --remote` (previa con `config diff`), pero no se ejecutó.
   - README con sección «Entornos y despliegue».
 - Pendiente:
-  - Primer push a `origin` (`main`): falló por autenticación (no hay `gh` instalado ni credenciales guardadas; `GIT_TERMINAL_PROMPT=0` no encuentra usuario). Hay que autenticarse en Git Credential Manager o instalar/autenticar `gh` y repetir `git push -u origin main`.
-  - Configurar DNS en Cloudflare (`estudiaza.win` y `auth.estudiaza.win`).
-  - Cuentas ya existentes del usuario: GitHub, Supabase, Cloudflare, Resend y UptimeRobot; healthchecks.io pendiente porque el usuario no pudo crear cuenta.
-  - Proyectos Supabase `staging` y `prod` en Fráncfort, migraciones aplicadas, RLS verificada y `api.max_rows = 100000`.
+  - Dashboard/config de Supabase staging (y luego prod): `api.max_rows = 100000`; `site_url` y URLs de redirección del dominio; plantillas de correo en español, `otp_expiry`, `otp_length` y `max_frequency`; SMTP de Resend. Alternativa: usar `npx supabase config push --remote` tras revisar `config diff` (no hacerlo con los valores de localhost).
+  - Decidir si se aplica `supabase/seed.sql` en staging para E2E y obtener la clave anon/publishable del proyecto para pruebas HTTP contra staging.
+  - DNS en Cloudflare (`estudiaza.win` y `auth.estudiaza.win`).
+  - Proyecto Supabase `prod` en Fráncfort con migraciones, RLS verificada y `api.max_rows = 100000`.
   - Cloudflare Pages conectado, variables por entorno, preview de staging y producción con aprobación manual.
   - Resend/SMTP en Supabase Auth, SPF/DKIM/DMARC y prueba real en Gmail y Outlook.
   - Bucket R2 privado con ciclo de vida de 90 días y secretos de `backup.yml`/`monitor.yml`.
-  - healthchecks.io (26 h) y UptimeRobot (5 min) apuntando a `/api/salud`; workflow de copia ejecutado a mano.
+  - healthchecks.io (26 h; cuenta pendiente del usuario) y UptimeRobot (5 min) apuntando a `/api/salud`; workflow de copia ejecutado a mano.
   - Ensayo de restauración en staging, E2E contra staging con `BASE_URL`, lista de validación del ADR §10 y de la spec §8.
+  - Comprobar la primera ejecución de `pg_cron` tras las 03:17 UTC.
   - Revisión de coste (0 €/mes además del dominio) y sustituir el correo provisional de `src/lib/contacto.ts`.
 
 ---

@@ -1,8 +1,11 @@
 # Runbook — Despliegue previsto (T10)
 
-> **Estado: T10 no se ha ejecutado.** No hay cuentas en Supabase, Cloudflare,
-> R2, Resend, healthchecks.io ni UptimeRobot. Este documento es el plan de
-> despliegue que se seguirá en T10; no es una guía de algo ya hecho.
+> **Estado (2026-12-14): T10 en curso.** Repo en GitHub con push en `main`,
+> dominio `estudiaza.win` en Cloudflare y proyecto Supabase `staging`
+> (`ejnvrfwhtewkfijveiap`, Fráncfort) con las migraciones `0001`–`0004`
+> aplicadas, RLS y `pg_cron` verificados. No hay `prod`, Cloudflare Pages,
+> Resend, R2, healthchecks.io ni UptimeRobot todavía. Lo que sigue es el plan
+> completo; lo pendiente se anota en `specs/001-mvp-multiusuario/tasks.md`.
 
 Objetivo: producción en el dominio propio, con staging separado, copias
 activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
@@ -88,14 +91,19 @@ en el equipo de la persona responsable.
 
 ## Migraciones
 
+En la CLI 3.6, `supabase db push` apunta por defecto a la base **local**; hay
+que pasar `--remote` para el proyecto enlazado.
+
 ```bash
 # Staging (con el proyecto enlazado)
 npx supabase link --project-ref <ref-staging>
-npx supabase db push
+npx supabase db push --remote --dry-run
+npx supabase db push --remote --yes
 
 # Producción, solo tras aprobación y con copia reciente verificada
 npx supabase link --project-ref <ref-prod>
-npx supabase db push
+npx supabase db push --remote --dry-run
+npx supabase db push --remote --yes
 ```
 
 - Las migraciones deben ser compatibles hacia delante: primero se aplican en
@@ -103,6 +111,26 @@ npx supabase db push
 - Antes de tocar producción, comprobar que la copia del día existe y se
   descifra.
 - No se edita una migración ya aplicada; se añade una nueva.
+- `supabase/seed.sql` solo va a local (o a staging si se decide para E2E);
+  nunca a producción.
+
+## Configuración remota (no viaja con las migraciones)
+
+`supabase/config.jsonc` es solo para local: `db push` no aplica ninguna de sus
+opciones en remoto. En la CLI 3.6 existen `npx supabase config diff --remote`
+(no escribe) y `npx supabase config push --remote` (previsualiza y pide
+confirmación), pero no hay que empujar la config local tal cual porque tiene
+`site_url` y redirecciones de `localhost`.
+
+Valores que hay que ajustar en staging y en producción (dashboard o config por
+entorno):
+
+- API: `max_rows = 100000` (en staging está en 1000).
+- Auth: `site_url` y URLs de redirección del dominio; plantillas de correo en
+  español; `otp_expiry`, `otp_length` y `max_frequency` (en staging están con
+  los valores por defecto: 3600 s, 8 y 1 min); SMTP de Resend.
+- No hay que tocar `pg_cron`: la migración `0004` lo instala y programa
+  `limpiar-sesiones` a las 03:17 UTC; verificado en staging con el plan Free.
 
 ---
 
