@@ -62,7 +62,7 @@ Los datos del seed son ficticios y no deben usarse en producción.
 
 - **Local:** `npm run dev` con Supabase local y datos del seed.
 - **Staging:** preview de Cloudflare Pages con proyecto Supabase `staging` (UE) y datos ficticios; nunca recibe una copia de producción.
-- **Producción:** Cloudflare Pages en `estudiaza.com` con proyecto Supabase `prod` (UE, Fráncfort), tras aprobación manual.
+- **Producción:** Cloudflare Pages en `estudiaza.win` con proyecto Supabase `prod` (UE, Fráncfort), tras aprobación manual.
 
 El E2E puede apuntarse a staging sin arrancar servidor local:
 

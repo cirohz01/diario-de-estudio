@@ -417,11 +417,11 @@
 - Hecho:
   - Repositorio git inicializado en la rama `main` (sin remoto), commit inicial con T1–T9.
   - `.gitignore` revisado: ignora `.env`, `.env.*` (salvo `.env.example`), `.dev.vars`, `.astro/`, `dist/`, `.wrangler/`, `node_modules/`, `test-results/`, `playwright-report/`, `blob-report/`, `*.age`, `*.sql.age`, `diario-de-estudio-export*.json`, `*.log`, `.DS_Store`, `Thumbs.db`, `.vs/`, `.vscode/` y `.idea/`; no ignora `supabase/seed.sql`, `supabase/migrations/` ni `tests/`.
-  - Dominio decidido: `estudiaza.com` (se comprará). Región Supabase: Fráncfort (UE).
+  - Dominio: `estudiaza.win` comprado en Cloudflare. Región Supabase: Fráncfort (UE).
   - README con sección «Entornos y despliegue».
 - Pendiente:
-  - Comprar el dominio y configurar DNS en Cloudflare (`estudiaza.com` y `auth.estudiaza.com`).
-  - Anotar qué cuentas ya tiene el usuario antes de abrir nuevas (con aprobación); crear el repositorio en GitHub y hacer el primer push.
+  - Configurar DNS en Cloudflare (`estudiaza.win` y `auth.estudiaza.win`).
+  - Cuentas ya existentes del usuario: GitHub, Supabase, Cloudflare, Resend y UptimeRobot; healthchecks.io pendiente. Crear el repositorio en GitHub y hacer el primer push.
   - Proyectos Supabase `staging` y `prod` en Fráncfort, migraciones aplicadas, RLS verificada y `api.max_rows = 100000`.
   - Cloudflare Pages conectado, variables por entorno, preview de staging y producción con aprobación manual.
   - Resend/SMTP en Supabase Auth, SPF/DKIM/DMARC y prueba real en Gmail y Outlook.
