@@ -396,7 +396,7 @@
 
 1. Crear cuentas gratuitas (con aprobación): Supabase, Cloudflare y Resend. Configurar dominio y `auth.<dominio>`.
 2. Proyecto `staging` y `prod` en Supabase, región UE; migraciones aplicadas; RLS verificada en ambos.
-3. Cloudflare Pages conectado al repositorio; variables por entorno; preview de staging y producción con aprobación manual.
+3. Cloudflare Workers con Workers Builds (integración Git) conectado al repositorio: build `npm run build` (el adaptador genera `dist/client`, `dist/server/entry.mjs` y `dist/server/wrangler.json`; deploy con `wrangler deploy` o desde el propio build); variables y secretos por entorno; rama `staging` para staging (URL de preview) y rama `main` para producción con aprobación manual.
 4. SMTP de Resend en Supabase, SPF/DKIM/DMARC y prueba real en Gmail y Outlook.
 5. Desplegar, ejecutar la lista de validación del ADR §10 y la de la spec §8.
 6. Actualizar `AGENTS.md`, `MEMORY.md`, `README` y `docs/runbooks`.
@@ -414,8 +414,9 @@
 
 **En curso (2026-12-14) — staging: migraciones y verificaciones**
 
+- **Decisión (2026-12-14) — hosting:** se cambia el destino de Cloudflare Pages a **Cloudflare Workers con integración Git (Workers Builds / Workers CI)**, aprobado por el usuario. Motivo: `@astrojs/cloudflare` 14 (Astro 7, ya instalado) ya no soporta Pages; el build genera `dist/client` + `dist/server/entry.mjs` + `dist/server/wrangler.json` (Worker con assets), sin `_worker.js` ni `_routes.json`. Mismo plan gratuito (100 000 peticiones/día), misma cuenta de Cloudflare, preview por rama (`staging`) y producción en `main` con dominio `estudiaza.win`. Sin cambios de código ni de proveedores (Supabase, Resend, R2 siguen igual). En local se probó el runtime con `wrangler dev` sobre `dist/server`: `/api/salud` 200 y CSP con hashes OK. Enmienda en `docs/adr/001-arquitectura.md`; `spec.md` y `plan.md` actualizados.
 - Hecho:
-  - Repositorio git en `main` con push correcto a `origin` (`https://github.com/cirohz01/diario-de-estudio.git`, privado): `main...origin/main` sincronizado y `HEAD` = `origin/main` = `632df49`.
+  - Repositorio git en `main` con push correcto a `origin` (`https://github.com/cirohz01/diario-de-estudio.git`, privado): `main...origin/main` sincronizado y `HEAD` = `origin/main` = `632df49`. Rama `staging` creada y subida a `origin`.
   - `.gitignore` revisado: ignora `.env`, `.env.*` (salvo `.env.example`), `.dev.vars`, `.astro/`, `dist/`, `.wrangler/`, `node_modules/`, `test-results/`, `playwright-report/`, `blob-report/`, `*.age`, `*.sql.age`, `diario-de-estudio-export*.json`, `*.log`, `.DS_Store`, `Thumbs.db`, `.vs/`, `.vscode/` y `.idea/`; no ignora `supabase/seed.sql`, `supabase/migrations/` ni `tests/`.
   - Dominio: `estudiaza.win` comprado en Cloudflare. Región Supabase: Fráncfort (UE).
   - Proyecto Supabase staging `ejnvrfwhtewkfijveiap` (`diario-de-estudio-staging`, `eu-central-1`, `ACTIVE_HEALTHY`, Postgres 17.12) enlazado con `npx supabase link`.
@@ -430,10 +431,10 @@
   - Decidir si se aplica `supabase/seed.sql` en staging para E2E y obtener la clave anon/publishable del proyecto para pruebas HTTP contra staging.
   - DNS en Cloudflare (`estudiaza.win` y `auth.estudiaza.win`).
   - Proyecto Supabase `prod` en Fráncfort con migraciones, RLS verificada y `api.max_rows = 100000`.
-  - Cloudflare Pages conectado, variables por entorno, preview de staging y producción con aprobación manual.
+  - Cloudflare Workers (Workers Builds) conectado al repositorio: build `npm run build`, deploy con `wrangler deploy` o build del Worker, variables y secretos por entorno, rama `staging` para staging y `main` para producción con aprobación manual; definir la configuración de entornos.
   - Resend/SMTP en Supabase Auth, SPF/DKIM/DMARC y prueba real en Gmail y Outlook.
   - Bucket R2 privado con ciclo de vida de 90 días y secretos de `backup.yml`/`monitor.yml`.
-  - healthchecks.io (26 h; cuenta pendiente del usuario) y UptimeRobot (5 min) apuntando a `/api/salud`; workflow de copia ejecutado a mano.
+  - healthchecks.io (26 h; pendiente: el usuario no pudo crear cuenta) y UptimeRobot (5 min) apuntando a `/api/salud`; workflow de copia ejecutado a mano.
   - Ensayo de restauración en staging, E2E contra staging con `BASE_URL`, lista de validación del ADR §10 y de la spec §8.
   - Comprobar la primera ejecución de `pg_cron` tras las 03:17 UTC.
   - Revisión de coste (0 €/mes además del dominio) y sustituir el correo provisional de `src/lib/contacto.ts`.
@@ -445,7 +446,7 @@
 | Riesgo | Cuándo se ve | Qué se hace |
 |---|---|---|
 | El plan Free no permite `pg_cron`. | T3 | Limpieza por endpoint protegido + cron de GitHub Actions. |
-| Cloudflare Pages no admite el tamaño del bundle. | T1/T6 | Dividir islas y mover lógica al cliente. |
+| Cloudflare Workers no admite el tamaño del bundle. | T1/T6 | Dividir islas y mover lógica al cliente. |
 | RLS y triggers chocan en el alta. | T2/T3 | Probar el trigger de `auth.users` con alta real en local. |
 | Límites bloquean pruebas E2E. | T9 | Claves de prueba y ventanas ampliadas solo en staging. |
 | La restauración no es trivial. | T8 | Ensayo completo, no solo comprobar que el archivo existe. |

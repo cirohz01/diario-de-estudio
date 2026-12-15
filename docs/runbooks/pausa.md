@@ -18,7 +18,7 @@ detecta con una monitorización externa cada 5 minutos. Cubre RNF-5.
   `{ "ok": true }` sin datos personales.
 
 Si la web carga pero `/api/salud` devuelve 503, la app puede estar viva y la
-base no. Si la web no carga, revisa primero Cloudflare Pages y después Supabase.
+base no. Si la web no carga, revisa primero Cloudflare Workers y después Supabase.
 
 ---
 

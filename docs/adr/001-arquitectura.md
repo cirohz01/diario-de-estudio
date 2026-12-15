@@ -2,10 +2,13 @@
 
 - **Estado:** aprobado (2026-12-10)
 - **Fecha:** 2026-12-10
+- **Enmienda:** 2026-12-14 (hosting: Cloudflare Workers con Workers Builds en lugar de Cloudflare Pages)
 - **Spec:** `specs/001-mvp-multiusuario/spec.md` (aprobada)
 - **Constitución:** `docs/constitution.md` (v2)
 - **Decisores:** responsable del producto
 - **Consulta:** ninguna cuenta creada ni proveedor contratado
+
+> **Nota de enmienda (2026-12-14) — hosting:** `@astrojs/cloudflare` 14 con Astro 7 ya no soporta Cloudflare Pages. El build genera `dist/client`, `dist/server/entry.mjs` y `dist/server/wrangler.json` (Worker con assets). El hosting pasa a **Cloudflare Workers con Workers Builds** (integración Git), en la misma cuenta y con el mismo plan gratuito; el resto de la decisión no cambia. En el texto histórico de este documento, donde dice Pages léase Workers.
 
 ## 1. Contexto
 
@@ -84,7 +87,7 @@ Astro en Cloudflare Pages  ──►  Supabase (EU)
 | Auth | Supabase Auth: alta, verificación, login, recuperación y cierre |
 | Sesión | Cookies HttpOnly con `@supabase/ssr`; cookie deslizante de 30 días y limpieza de sesiones inactivas |
 | Frontend | Astro + TypeScript, HTML-first, islas mínimas para el formulario y el mapa |
-| Hosting | Cloudflare Pages/Workers (estáticos + endpoints de auth) |
+| Hosting | Cloudflare Workers con Workers Builds (integración Git; estáticos + endpoints de auth) |
 | Correo | Resend por SMTP propio de Supabase |
 | Copias | `pg_dump`/`supabase db dump` diario, cifrado con `age`, a un bucket privado de R2 |
 | Monitorización | Comprobación sintética diaria (también evita la pausa) + alerta si no hay copia en 26 h |
@@ -115,7 +118,7 @@ Astro en Cloudflare Pages  ──►  Supabase (EU)
 - Dependencia de las APIs y del modelo de auth de Supabase.
 - Astro y TypeScript añaden una curva de aprendizaje frente al HTML/JS actual.
 
-**Coste esperado:** 0 €/mes + dominio (≈ 15 €/año). Resend, Cloudflare Pages y R2 dentro de sus planes gratuitos.
+**Coste esperado:** 0 €/mes + dominio (≈ 15 €/año). Resend, Cloudflare Workers y R2 dentro de sus planes gratuitos.
 
 ### Opción B — Cloudflare integral: Workers + D1 + Clerk + Resend
 
@@ -209,7 +212,7 @@ Astro/Next en Cloudflare o Netlify  ──►  Neon (Postgres + Auth, UE)
 
 ## 6. Decisión
 
-Se elige la **Opción A: Supabase (Postgres + Auth + RLS) con Astro en Cloudflare Pages, Resend para el correo y copias diarias cifradas en R2**.
+Se elige la **Opción A: Supabase (Postgres + Auth + RLS) con Astro en Cloudflare Pages, Resend para el correo y copias diarias cifradas en R2** (hosting en Cloudflare Workers con Workers Builds desde la enmienda del 2026-12-14).
 
 El motivo principal es el aislamiento: RLS en la base de datos protege mejor que una autorización repartida por el código, y es el riesgo más grave del producto. Supabase también resuelve el auth con madurez, permite dos proyectos gratuitos (staging y producción) y deja los datos en Postgres estándar.
 
@@ -311,8 +314,8 @@ La sesión de 30 días se implementa en la capa de servidor con cookie HttpOnly 
 | Entorno | Dónde | Datos |
 |---|---|---|
 | Local | Supabase CLI + Docker, Astro en local | Ficticios |
-| Staging | Proyecto Supabase `staging` + preview de Cloudflare Pages | Ficticios, nunca copia de producción |
-| Producción | Proyecto Supabase `prod` + Cloudflare Pages | Reales |
+| Staging | Proyecto Supabase `staging` + preview de Cloudflare Workers (rama `staging`, Workers Builds) | Ficticios, nunca copia de producción |
+| Producción | Proyecto Supabase `prod` + Cloudflare Workers (rama `main`, `estudiaza.win`) | Reales |
 
 Secretos separados por entorno y fuera del repositorio. Solo existe un `.env.example` sin valores.
 
@@ -354,7 +357,7 @@ La estructura exacta se confirma en el `plan.md`; aquí solo fija las fronteras.
 | La sesión de 30 días se implementa mal. | Sesión eterna o cierre inesperado. | Cookie deslizante, revocación nocturna y tests de expiración. |
 | Free tier cambia. | Sube el coste o desaparece una función. | Revisión trimestral y condición de revisión del ADR. |
 | Correos de auth caen en spam. | No se puede verificar o recuperar. | SPF/DKIM/DMARC, remitente propio y prueba en Gmail/Outlook. |
-| 10 ms de CPU en Cloudflare Pages. | Errores en peticiones grandes. | Shell estático, cálculos en cliente y API que solo devuelve JSON. |
+| 10 ms de CPU en Cloudflare Workers. | Errores en peticiones grandes. | Shell estático, cálculos en cliente y API que solo devuelve JSON. |
 | Dependencia de Supabase Auth. | Migración costosa. | Datos en Postgres y capa de auth aislada tras los endpoints propios. |
 | Astro/TS frena al principiante. | Menos mantenible. | Islas mínimas, lógica pura en JS documentado y guía en el plan. |
 
@@ -401,6 +404,7 @@ Antes de dar la arquitectura por buena:
 - Supabase SMTP: <https://supabase.com/docs/guides/auth/auth-smtp>
 - Cloudflare D1 Time Travel: <https://developers.cloudflare.com/d1/reference/time-travel/>
 - Cloudflare Workers Limits: <https://developers.cloudflare.com/workers/platform/limits/>
+- Cloudflare Workers Builds (integración Git): <https://developers.cloudflare.com/workers/ci-cd/builds/>
 - Cloudflare R2 Pricing: <https://developers.cloudflare.com/r2/pricing/>
 - Clerk Pricing: <https://clerk.com/pricing>
 - Neon Plans: <https://neon.com/docs/introduction/plans>

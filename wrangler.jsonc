@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "diario-de-estudio",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "APP_URL": "https://estudiaza.win"
+  },
+  "env": {
+    "staging": {
+      "name": "diario-de-estudio-staging",
+      "vars": {
+        "APP_URL": "https://staging.estudiaza.win"
+      }
+    }
+  }
+}

@@ -33,6 +33,8 @@ La autenticación se delega en un proveedor. La aplicación no almacena contrase
 | Edad mínima | 14 años, con declaración en el registro. |
 | Legado | Las specs antiguas viven en `specs/900-heat-map/` y `specs/901-objetivo-semanal/`; la app estática se conserva como referencia hasta la sustitución. |
 
+> Nota de decisión (2026-12-14): el proveedor y el hosting se fijan en el ADR 001. El hosting aprobado es **Cloudflare Workers con Workers Builds (integración Git)**, no Cloudflare Pages, porque `@astrojs/cloudflare` 14 (Astro 7) ya no soporta Pages. No cambia ningún requisito funcional ni no funcional de esta spec. Ver la enmienda fechada en `docs/adr/001-arquitectura.md`.
+
 ## 2. Usuarios
 
 - **Estudiante constante:** registra sesiones casi a diario y quiere ver su racha.

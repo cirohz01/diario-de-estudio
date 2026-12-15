@@ -5,15 +5,16 @@
 - **Estado:** aprobado
 - **Fecha:** 2026-12-10
 - **Aprobado:** 2026-12-10
+- **Enmienda:** 2026-12-14 — hosting en Cloudflare Workers con Workers Builds (integración Git) en lugar de Cloudflare Pages (ver ADR 001)
 
 ## 1. Resumen de la solución
 
-Se construye una app web con Astro y TypeScript desplegada en Cloudflare Pages. Astro sirve las páginas y unos endpoints finos que actúan de BFF: guardan la sesión en cookies HttpOnly y hablan con Supabase. Supabase aporta Postgres, Auth y RLS. Resend envía los correos de verificación y recuperación. Un trabajo diario de GitHub Actions cifra un volcado de la base y lo guarda en R2.
+Se construye una app web con Astro y TypeScript desplegada en Cloudflare Workers (Workers Builds, integración Git). Astro sirve las páginas y unos endpoints finos que actúan de BFF: guardan la sesión en cookies HttpOnly y hablan con Supabase. Supabase aporta Postgres, Auth y RLS. Resend envía los correos de verificación y recuperación. Un trabajo diario de GitHub Actions cifra un volcado de la base y lo guarda en R2.
 
 La app no calcula nada en el servidor: descarga las sesiones y el objetivo, y calcula racha, semana, mes y mapa en el cliente con la fecha local del dispositivo, reutilizando la lógica pura actual. El servidor solo guarda, valida y autoriza.
 
 ```
-Astro/Cloudflare Pages
+Astro/Cloudflare Workers (Workers Builds)
   ├─ páginas y formularios
   ├─ endpoints /api/*  ──► Supabase Auth + Postgres (RLS)
   ├─ cookies HttpOnly
@@ -222,11 +223,13 @@ Regla de orden en el mapa: **validar la sesión → descartar fechas futuras →
 | Entorno | App | Base | Datos |
 |---|---|---|---|
 | Local | Astro dev | Supabase CLI + Docker | Ficticios |
-| Staging | Preview de Cloudflare Pages | Proyecto Supabase `staging` | Ficticios |
-| Producción | Cloudflare Pages | Proyecto Supabase `prod` | Reales |
+| Staging | Preview de Cloudflare Workers (rama `staging`, Workers Builds) | Proyecto Supabase `staging` | Ficticios |
+| Producción | Cloudflare Workers (rama `main`, `estudiaza.win`) | Proyecto Supabase `prod` | Reales |
 
-- Secretos por entorno en Cloudflare Pages y GitHub Environments; nunca en el repositorio.
-- Variables declaradas con `envField` en `astro.config.mjs` y leídas desde `astro:env/server`: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` y `APP_URL`. En Cloudflare se definen en el proyecto; en local, en `.env`.
+- Build: `npm run build`. El adaptador `@astrojs/cloudflare` 14 genera `dist/client`, `dist/server/entry.mjs` y `dist/server/wrangler.json` (Worker con assets), sin `_worker.js` ni `_routes.json`. Deploy con `wrangler deploy` o desde Workers Builds al hacer push.
+- La configuración de entornos en Workers Builds (rama `staging` para staging y `main` para producción, variables por entorno y aprobación manual para producción) está pendiente de definir al conectar el repositorio en T10.
+- Secretos por entorno en Cloudflare Workers (variables y secretos del Worker) y GitHub Environments; nunca en el repositorio.
+- Variables declaradas con `envField` en `astro.config.mjs` y leídas desde `astro:env/server`: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` y `APP_URL`. En Cloudflare Workers se definen por entorno en el Worker; en local, en `.env`.
 - Staging nunca recibe una copia de producción.
 - Producción se despliega tras aprobación manual; migraciones compatibles primero.
 - Dominio en Cloudflare; `auth.<dominio>` para el remitente de Resend.
@@ -297,7 +300,7 @@ Regla de orden en el mapa: **validar la sesión → descartar fechas futuras →
 - **D7 — UUID del cliente para sesiones.** *Alternativa:* UUID del servidor. *Motivo:* reintentos sin duplicados y respuesta idempotente.
 - **D8 — Sin service worker.** *Motivo:* la v1 no tiene offline; añadirlo ocultaría el estado real.
 - **D9 — Copia cifrada a R2.** *Alternativa:* solo export manual. *Motivo:* RNF-6 exige RPO ≤ 24 h y Supabase Free no trae copias.
-- **D10 — Cloudflare Pages con integración de Git.** *Alternativa:* despliegue manual con Wrangler. *Motivo:* previews por rama y rollback sencillo.
+- **D10 — Cloudflare Workers con Workers Builds (integración Git).** *Alternativa:* despliegue manual con Wrangler. *Motivo:* build automático al hacer push, previews por rama y rollback sencillo; el adaptador `@astrojs/cloudflare` 14 (Astro 7) ya no soporta Pages. *Enmienda (2026-12-14):* cambio aprobado desde Cloudflare Pages; mismo plan gratuito (100 000 peticiones/día) y misma cuenta.
 - **D11 — Playwright para E2E.** *Alternativa:* solo Chrome DevTools manual. *Motivo:* repetibilidad y CI; se usa solo en staging.
 
 ## 12. Riesgos del plan
@@ -309,7 +312,7 @@ Regla de orden en el mapa: **validar la sesión → descartar fechas futuras →
 | Límites bloquean a usuarios legítimos. | Ventanas y mensajes claros; pruebas de borde. |
 | La copia diaria falla sin avisar. | Dead-man's switch y restauración trimestral. |
 | La sesión de 30 días no caduca bien. | Test de expiración y limpieza nocturna. |
-| Cloudflare Pages limita la CPU. | Shell estático, JSON pequeño y cálculos en cliente. |
+| Cloudflare Workers limita la CPU. | Shell estático, JSON pequeño y cálculos en cliente. |
 | Playwright añade tiempo de CI. | E2E solo en staging/manual. |
 | El proyecto Free se pausa. | Ping diario y monitor cada 5 min. |
 
@@ -334,3 +337,4 @@ El detalle está en `tasks.md`.
 - Mecanismo de limpieza de sesiones: `pg_cron` o trabajo programado; se decide en T3 según lo que permita el plan Free.
 - Dead-man's switch: servicio externo gratuito o Worker cron; se decide en T8.
 - Playwright y axe se instalan como dependencias de desarrollo; requieren aprobación al empezar T1.
+- Configuración de entornos en Cloudflare Workers (staging con rama `staging` y prod con `main`) y variables por entorno: se define al conectar Workers Builds en T10.

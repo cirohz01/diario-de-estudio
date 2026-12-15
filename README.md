@@ -61,16 +61,16 @@ Los datos del seed son ficticios y no deben usarse en producción.
 ## Entornos y despliegue
 
 - **Local:** `npm run dev` con Supabase local y datos del seed.
-- **Staging:** preview de Cloudflare Pages con proyecto Supabase `staging` (UE) y datos ficticios; nunca recibe una copia de producción.
-- **Producción:** Cloudflare Pages en `estudiaza.win` con proyecto Supabase `prod` (UE, Fráncfort), tras aprobación manual.
+- **Staging:** preview de Cloudflare Workers (rama `staging`, Workers Builds) en `https://staging.estudiaza.win` con proyecto Supabase `staging` (UE) y datos ficticios; nunca recibe una copia de producción.
+- **Producción:** Cloudflare Workers (rama `main`, Workers Builds) en `estudiaza.win` con proyecto Supabase `prod` (UE, Fráncfort), tras aprobación manual.
 
 El E2E puede apuntarse a staging sin arrancar servidor local:
 
 ```bash
-BASE_URL=https://<staging> npm run test:e2e
+BASE_URL=https://staging.estudiaza.win npm run test:e2e
 ```
 
-Variables por entorno, migraciones y lista de comprobación antes de producción: [`docs/runbooks/despliegue.md`](docs/runbooks/despliegue.md). T10 sigue en curso: todavía no hay cuentas ni despliegue.
+Variables por entorno, migraciones y lista de comprobación antes de producción: [`docs/runbooks/despliegue.md`](docs/runbooks/despliegue.md). T10 sigue en curso: cuentas de Cloudflare y Supabase `staging` creadas; todavía no hay despliegue.
 
 ## Estructura
 

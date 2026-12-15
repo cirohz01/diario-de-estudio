@@ -1,11 +1,13 @@
 # Runbook — Despliegue previsto (T10)
 
-> **Estado (2026-12-14): T10 en curso.** Repo en GitHub con push en `main`,
-> dominio `estudiaza.win` en Cloudflare y proyecto Supabase `staging`
+> **Estado (2026-12-14): T10 en curso.** Repo en GitHub con `main` y `staging`
+> subidas, dominio `estudiaza.win` en Cloudflare y proyecto Supabase `staging`
 > (`ejnvrfwhtewkfijveiap`, Fráncfort) con las migraciones `0001`–`0004`
-> aplicadas, RLS y `pg_cron` verificados. No hay `prod`, Cloudflare Pages,
-> Resend, R2, healthchecks.io ni UptimeRobot todavía. Lo que sigue es el plan
-> completo; lo pendiente se anota en `specs/001-mvp-multiusuario/tasks.md`.
+> aplicadas, RLS y `pg_cron` verificados. `wrangler.jsonc` deja listos los dos
+> entornos de Workers (pendiente conectar Workers Builds en el panel de
+> Cloudflare). No hay `prod`, Resend, R2, healthchecks.io ni UptimeRobot
+> todavía. Lo que sigue es el plan completo; lo pendiente se anota en
+> `specs/001-mvp-multiusuario/tasks.md`.
 
 Objetivo: producción en el dominio propio, con staging separado, copias
 activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
@@ -17,11 +19,12 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
 | Entorno | App | Base | Datos |
 |---|---|---|---|
 | Local | `astro dev` | Supabase CLI + Docker | Ficticios (`seed.sql`) |
-| Staging | Preview de Cloudflare Pages | Proyecto Supabase `staging` (UE) | Ficticios |
-| Producción | Cloudflare Pages | Proyecto Supabase `prod` (UE) | Reales |
+| Staging | Preview de Cloudflare Workers (rama `staging`, Workers Builds) | Proyecto Supabase `staging` (UE) | Ficticios |
+| Producción | Cloudflare Workers (rama `main`, `estudiaza.win`) | Proyecto Supabase `prod` (UE) | Reales |
 
 - Staging **nunca** recibe una copia de producción.
-- Producción se despliega tras aprobación manual.
+- Producción se despliega tras aprobación manual: solo se hace push/merge a
+  `main` después de validar en staging.
 - Región de Supabase: UE (Frankfurt o París; se decide en T10).
 
 ---
@@ -36,11 +39,73 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
    - Verificar RLS y la matriz de dos usuarios.
    - Configurar `api.max_rows = 100000`.
 4. **Proyecto Supabase prod** (UE): mismas migraciones y verificaciones.
-5. **Cloudflare Pages**:
-   - Conectar el repositorio.
-   - Build: `npm run build`; salida: `dist`; Node 24.
-   - Preview de staging automática y producción con **aprobación manual**.
-   - Variables por entorno (nunca en el repositorio).
+5. **Cloudflare Workers (Workers Builds)** — dos Workers con el mismo repo:
+   - **En el repositorio (ya versionado, sin secretos):** `wrangler.jsonc`
+     define `name: "diario-de-estudio"`, `compatibility_date`,
+     `assets.binding: "ASSETS"` y `vars.APP_URL = "https://estudiaza.win"`;
+     el entorno `staging` define `name: "diario-de-estudio-staging"` y
+     `vars.APP_URL = "https://staging.estudiaza.win"`. El adaptador
+     `@astrojs/cloudflare` 14 genera en cada build `dist/client`,
+     `dist/server/entry.mjs` y `dist/server/wrangler.json`, y
+     `.wrangler/deploy/config.json` redirige `wrangler deploy` a ese
+     `wrangler.json` generado.
+   - **Crear los dos Workers:** Cloudflare → Workers & Pages → Create →
+     Import a repository → repo `cirohz01/diario-de-estudio` (GitHub):
+
+     | Ajuste | Producción | Staging |
+     |---|---|---|
+     | Nombre del Worker | `diario-de-estudio` | `diario-de-estudio-staging` |
+     | Production branch (Branch control) | `main` | `staging` |
+     | Root directory | `/` | `/` |
+     | Build command | `npm run build` | `npm run build` |
+     | Deploy command | `npx wrangler deploy` | `npx wrangler deploy` |
+     | Build variable | ninguna | `CLOUDFLARE_ENV=staging` |
+
+     - En Settings → Build → Branch control, poner la rama de producción
+       (`main` o `staging`) y desactivar los builds de ramas no productivas
+       (o no conectar otras ramas), para que cada push despliegue solo su
+       Worker. `CLOUDFLARE_ENV=staging` es una variable de **build** (no de
+       runtime): hace que el build lea `env.staging` de `wrangler.jsonc` y
+       genere el Worker con nombre `diario-de-estudio-staging` y su `APP_URL`.
+     - En Settings → Domains & Routes → Add → Custom domain: `estudiaza.win`
+       en `diario-de-estudio` y `staging.estudiaza.win` en
+       `diario-de-estudio-staging` (la zona ya está en Cloudflare; el DNS y el
+       certificado se crean solos). Alternativa para staging: activar
+       `workers.dev` y usar
+       `https://diario-de-estudio-staging.<subdominio>.workers.dev`, cambiando
+       antes `APP_URL` en `env.staging.vars` de `wrangler.jsonc`.
+   - **Variables y secretos por entorno:** en cada Worker, Settings →
+     Variables and Secrets, añadir como tipo **Secret** (se conservan entre
+     despliegues; nunca en el repositorio):
+
+     | Secret | Worker staging | Worker producción |
+     |---|---|---|
+     | `SUPABASE_URL` | URL del proyecto Supabase staging (`ejnvrfwhtewkfijveiap`) | URL del proyecto Supabase `prod` |
+     | `SUPABASE_ANON_KEY` | clave anon/publishable de staging | clave anon/publishable de `prod` |
+     | `SUPABASE_SERVICE_ROLE_KEY` | clave service_role/secret de staging | clave service_role/secret de `prod` |
+
+     - De dónde se sacan: en el panel de Supabase del proyecto correspondiente
+       → Project Settings → Data API (URL del proyecto,
+       `https://<ref>.supabase.co`) y API Keys (`anon`/publishable y
+       `service_role`/secret). No pegar valores en el repo ni en la
+       documentación.
+     - No poner estas claves como tipo Text: `npx wrangler deploy` sustituye
+       las variables de texto por las del `wrangler.json` generado; las
+       Secret no se borran.
+     - `APP_URL` no se pone en el panel: se define por entorno en
+       `wrangler.jsonc` (`https://estudiaza.win` y
+       `https://staging.estudiaza.win`). `RESEND_API_KEY` no la usa la app.
+     - Al primer deploy, Wrangler aprovisiona solo el KV `SESSION` que declara
+       el adaptador (gratuito; la app no usa sesiones de Astro) y adjunta la
+       binding `IMAGES` (la app no usa imágenes de Astro); no hay que crear
+       ningún recurso a mano.
+   - **Primer despliegue y aprobación manual:** hacer push a `staging`,
+     añadir los secretos del Worker de staging y relanzar el build (o
+     desplegar de nuevo) si aún no estaban; comprobar
+     `https://staging.estudiaza.win/api/salud`. Solo tras validar staging se
+     hace push/merge a `main` (producción con aprobación manual; si se quiere
+     una puerta dura, proteger `main` en GitHub para exigir PR revisada) y se
+     añaden los secretos del Worker de producción.
 6. **Resend**:
    - Configurar SMTP en Supabase Auth (staging y prod).
    - Remitente `no-reply@auth.<dominio>`.
@@ -62,18 +127,22 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
 
 ## Variables y secretos
 
-### Cloudflare Pages (por entorno)
+### Cloudflare Workers (por entorno)
 
-| Variable | Uso |
-|---|---|
-| `SUPABASE_URL` | URL del proyecto Supabase. |
-| `SUPABASE_ANON_KEY` | Clave pública para el navegador. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Solo servidor: límites y migración. |
-| `APP_URL` | URL pública, sin barra final. |
-| `RESEND_API_KEY` | Solo si la app la usa; el correo de Auth va por SMTP. |
+| Variable | Uso | Dónde se define |
+|---|---|---|
+| `APP_URL` | URL pública, sin barra final (`https://estudiaza.win` en producción y `https://staging.estudiaza.win` en staging). | `vars` de `wrangler.jsonc` (por entorno). |
+| `SUPABASE_URL` | URL del proyecto Supabase. | Secret del Worker en el panel de Cloudflare. |
+| `SUPABASE_ANON_KEY` | Clave pública para el navegador. | Secret del Worker en el panel de Cloudflare. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Solo servidor: límites y migración. | Secret del Worker en el panel de Cloudflare. |
+| `RESEND_API_KEY` | Solo si la app la usa; el correo de Auth va por SMTP (hoy no se lee en `src/`). | — |
 
 Las variables se declaran con `envField` en `astro.config.mjs` y se leen desde
-`astro:env/server` en local; en Cloudflare se definen en el proyecto.
+`astro:env/server`; en Cloudflare Workers el runtime las toma de las variables
+y secretos del Worker. `APP_URL` viaja en `wrangler.jsonc` (entorno base para
+producción y `env.staging` para staging, activado con la variable de build
+`CLOUDFLARE_ENV=staging`); las tres claves de Supabase van como Secret en
+Settings → Variables and Secrets de cada Worker.
 
 ### GitHub Actions
 
@@ -138,13 +207,20 @@ entorno):
 
 - [ ] Staging y prod en la UE, con RLS verificada en ambos.
 - [ ] Migraciones aplicadas y `api.max_rows = 100000`.
-- [ ] Variables y secretos creados por entorno; nada en el repositorio.
+- [ ] Workers Builds conectados: `diario-de-estudio` (rama `main`) y
+      `diario-de-estudio-staging` (rama `staging`, build variable
+      `CLOUDFLARE_ENV=staging`), con dominios `estudiaza.win` y
+      `staging.estudiaza.win`.
+- [ ] `APP_URL` correcto en `wrangler.jsonc` y secretos de Supabase
+      (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`)
+      creados como Secret en cada Worker; nada de secretos en el repositorio.
 - [ ] Bucket R2 privado, ciclo de vida de 90 días y copia del día subida.
 - [ ] healthchecks.io y UptimeRobot creados y probados.
 - [ ] `/api/salud` responde 200 y una caída simulada dispara la alerta.
 - [ ] Restauración en staging completada y anotada.
 - [ ] E2E, accesibilidad y límites en verde (T9). El E2E se apunta a staging
-      con `BASE_URL=https://<staging> npm run test:e2e` (no arranca servidor).
+      con `BASE_URL=https://staging.estudiaza.win npm run test:e2e` (no arranca
+      servidor).
 - [ ] SPF, DKIM y DMARC correctos; correos probados en Gmail y Outlook.
 - [ ] Export manual mensual recordado y primer registro anotado.
 - [ ] Aprobación manual para el despliegue de producción.
@@ -153,8 +229,10 @@ entorno):
 
 ## Rollback
 
-1. **App:** en Cloudflare Pages, volver a la implementación anterior desde el
-   historial. No requiere tocar la base.
+1. **App:** en Cloudflare Workers (`diario-de-estudio` o
+   `diario-de-estudio-staging`), volver a la versión anterior desde
+   Deployments → Rollback en el historial del Worker. No requiere tocar la
+   base.
 2. **Base de datos:** si una migración rompe producción, se restaura la copia
    anterior en un proyecto nuevo y se repunta la app, o se aplica una
    migración correctiva. **No** se restaura una copia encima de producción sin

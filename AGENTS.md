@@ -4,12 +4,12 @@ Web personal multiusuario para registrar sesiones de estudio y mantener la racha
 
 ## Fase actual
 - Fase 0 entregada: `docs/constitution.md` (v2), `docs/product-brief.md` y `specs/001-mvp-multiusuario/spec.md` (aprobada el 2026-12-10).
-- ADR 001 aprobado: `docs/adr/001-arquitectura.md` (Supabase + Astro en Cloudflare Pages + Resend + copias en R2). `plan.md` y `tasks.md` aprobados; **T1, T2 y T3 completadas** (base Astro, CI, esquema, RLS, límites, seed y auth con sesión de 30 días). No hay cuentas creadas. La interfaz del diario llega en T5–T6.
+- ADR 001 aprobado: `docs/adr/001-arquitectura.md` (Supabase + Astro en Cloudflare Workers con Workers Builds + Resend + copias en R2; enmienda 2026-12-14, antes Cloudflare Pages). `plan.md` y `tasks.md` aprobados; **T1, T2 y T3 completadas** (base Astro, CI, esquema, RLS, límites, seed y auth con sesión de 30 días). No hay cuentas creadas. La interfaz del diario llega en T5–T6.
 - Migración v1: manual y asistida (script + runbook); el autoimport desde la app es v1.1.
 - La app estática (`legacy/index.html`, `legacy/styles.css`, `legacy/app.js`) se conserva como referencia funcional y legado. Sus specs están en `specs/900-heat-map/` y `specs/901-objetivo-semanal/`.
 
 ## Stack y arquitectura
-- Aprobado en el ADR 001: Astro + TypeScript en Cloudflare Pages, Supabase (Postgres + Auth + RLS), Resend y copias cifradas en R2.
+- Aprobado en el ADR 001: Astro + TypeScript en Cloudflare Workers con Workers Builds (antes Cloudflare Pages; enmienda 2026-12-14), Supabase (Postgres + Auth + RLS), Resend y copias cifradas en R2.
 - Principios fijos: auth de proveedor, servidor como autoridad, base de datos relacional, mínimo de dependencias, HTTPS y secretos fuera del repositorio.
 - Textos de la interfaz en español. Diseño limpio, responsive y accesible.
 - No crear cuentas en proveedores ni instalar dependencias sin aprobación.
