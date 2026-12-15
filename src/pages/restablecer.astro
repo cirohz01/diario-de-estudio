@@ -1,0 +1,106 @@
+---
+import Base from "../layouts/Base.astro";
+
+export const prerender = false;
+
+const usuario = Astro.locals.usuario;
+---
+
+<Base titulo="Nueva contraseña">
+  <h1>Elige una contraseña nueva</h1>
+
+  {
+    !usuario && (
+      <>
+        <p class="aviso" role="alert">
+          El enlace ha caducado o ya se ha usado. Pide otro correo para
+          recuperar la contraseña.
+        </p>
+        <p class="enlaces"><a href="/recuperar">Pedir otro enlace</a></p>
+      </>
+    )
+  }
+
+  {
+    usuario && (
+      <form id="formulario-restablecer" novalidate>
+        <label for="password">Contraseña nueva</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="new-password"
+          minlength="8"
+          maxlength="128"
+          required
+          autofocus
+        />
+        <label for="password2">Repite la contraseña</label>
+        <input
+          id="password2"
+          name="password2"
+          type="password"
+          autocomplete="new-password"
+          minlength="8"
+          maxlength="128"
+          required
+        />
+        <p>Entre 8 y 128 caracteres. Puedes usar espacios.</p>
+        <button type="submit">Guardar contraseña</button>
+      </form>
+    )
+  }
+
+  <p id="mensaje" class="aviso" role="alert" hidden></p>
+</Base>
+
+<script>
+  const formulario =
+    document.querySelector<HTMLFormElement>("#formulario-restablecer");
+  const mensaje = document.querySelector<HTMLParagraphElement>("#mensaje")!;
+
+  function mostrar(texto: string) {
+    mensaje.textContent = texto;
+    mensaje.hidden = false;
+  }
+
+  formulario?.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const boton =
+      formulario.querySelector<HTMLButtonElement>("button[type='submit']")!;
+    const datos = new FormData(formulario);
+    const password = String(datos.get("password") ?? "");
+    const password2 = String(datos.get("password2") ?? "");
+
+    if (password.length < 8 || password.length > 128) {
+      mostrar("La contraseña debe tener entre 8 y 128 caracteres.");
+      formulario.querySelector<HTMLInputElement>("#password")?.focus();
+      return;
+    }
+    if (password !== password2) {
+      mostrar("Las dos contraseñas no coinciden.");
+      formulario.querySelector<HTMLInputElement>("#password2")?.focus();
+      return;
+    }
+
+    boton.disabled = true;
+    try {
+      const respuesta = await fetch("/api/auth/restablecer", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const cuerpo = await respuesta.json().catch(() => ({}));
+
+      if (respuesta.ok) {
+        window.location.assign("/");
+        return;
+      }
+      mostrar(cuerpo.mensaje ?? "No se ha podido guardar la contraseña.");
+    } catch {
+      mostrar("No hay conexión. Comprueba tu red e inténtalo de nuevo.");
+    } finally {
+      boton.disabled = false;
+    }
+  });
+</script>

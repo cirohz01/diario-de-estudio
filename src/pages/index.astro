@@ -1,0 +1,46 @@
+---
+import Base from "../layouts/Base.astro";
+import Cabecera from "../components/Cabecera.astro";
+import Avisos from "../components/Avisos.astro";
+import Rachas from "../components/Rachas.astro";
+import Resumen from "../components/Resumen.astro";
+import MapaCalor from "../components/MapaCalor.astro";
+import FormularioSesion from "../components/FormularioSesion.astro";
+import ListaSesiones from "../components/ListaSesiones.astro";
+
+export const prerender = false;
+
+const usuario = Astro.locals.usuario;
+const email = usuario?.email ?? "";
+---
+
+<Base titulo="Diario">
+  <Cabecera email={email} />
+
+  <Avisos />
+
+  <div id="zona-diario" aria-busy="true">
+    <p id="estado-carga" class="estado-carga">Cargando tu diario…</p>
+
+    <div id="contenido-diario" hidden>
+      <Rachas />
+
+      <Resumen />
+
+      <MapaCalor />
+
+      <FormularioSesion />
+
+      <ListaSesiones />
+    </div>
+  </div>
+
+  <footer class="pie">
+    <p>Datos guardados en tu cuenta.</p>
+    <p><a href="/privacidad">Privacidad</a></p>
+  </footer>
+</Base>
+
+<script>
+  import "../scripts/diario.js";
+</script>

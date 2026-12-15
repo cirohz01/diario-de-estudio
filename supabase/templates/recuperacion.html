@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es">
+  <body>
+    <h2>Recupera tu contraseña</h2>
+    <p>Hola:</p>
+    <p>
+      <a href="{{ .SiteURL }}/api/auth/verificar?token_hash={{ .TokenHash }}&type=recovery">
+        Elegir una contraseña nueva
+      </a>
+    </p>
+    <p>El enlace caduca en 1 hora y solo se puede usar una vez.</p>
+    <p>Si no lo has pedido, puedes ignorar este correo.</p>
+  </body>
+</html>

@@ -1,0 +1,105 @@
+name: Copia diaria cifrada
+
+# Copia diaria de la base de producción a Cloudflare R2 (RNF-6).
+#
+# ANTES DE ACTIVARLO (T10):
+#   - Crear estos secretos en GitHub (Settings > Secrets and variables > Actions):
+#       SUPABASE_DB_URL       Cadena de conexión de producción (solo servidor).
+#       AGE_RECIPIENT         Clave PÚBLICA de age para cifrar. La privada no va aquí.
+#       R2_ENDPOINT           https://<cuenta-r2>.r2.cloudflarestorage.com
+#       R2_ACCESS_KEY_ID      Credencial de R2 con permiso de escritura.
+#       R2_SECRET_ACCESS_KEY  Secreto de esa credencial.
+#       R2_BUCKET             Nombre del bucket.
+#       HEALTHCHECKS_URL      URL del check de healthchecks.io (dead-man's switch).
+#   - El bucket de R2 debe ser PRIVADO y con ciclo de vida de 90 días
+#     (se configura en el panel de R2 en T10; el workflow no lo toca).
+#   - healthchecks.io avisa si pasan 26 h sin ping. El plan gratuito basta.
+#
+# El volcado es un dato personal: se cifra en el runner antes de salir y los
+# temporales se borran siempre, incluso si algo falla.
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar age y el cliente de PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age postgresql-client
+
+      - name: Instalar la CLI de Supabase
+        run: sudo npm install --global supabase
+
+      - name: Crear el volcado (esquema + datos, con auth)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$RUNNER_TEMP/esquema.sql"
+          supabase db dump --db-url "$SUPABASE_DB_URL" \
+            --data-only --use-copy --schema auth,public \
+            -f "$RUNNER_TEMP/datos.sql"
+          cat "$RUNNER_TEMP/esquema.sql" "$RUNNER_TEMP/datos.sql" > "$RUNNER_TEMP/copia.sql"
+          test -s "$RUNNER_TEMP/copia.sql"
+          grep -q 'CREATE TABLE' "$RUNNER_TEMP/copia.sql"
+          grep -q 'COPY' "$RUNNER_TEMP/copia.sql"
+
+      - name: Cifrar con age
+        env:
+          AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          age -r "$AGE_RECIPIENT" -o "$RUNNER_TEMP/copia.sql.age" "$RUNNER_TEMP/copia.sql"
+          test -s "$RUNNER_TEMP/copia.sql.age"
+
+      - name: Subir a R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          FECHA="$(date -u +%F)"
+          aws s3 cp "$RUNNER_TEMP/copia.sql.age" \
+            "s3://$R2_BUCKET/$FECHA.sql.age" \
+            --endpoint-url "$R2_ENDPOINT"
+
+      - name: Borrar temporales
+        if: always()
+        run: rm -f "$RUNNER_TEMP/esquema.sql" "$RUNNER_TEMP/datos.sql" "$RUNNER_TEMP/copia.sql" "$RUNNER_TEMP/copia.sql.age"
+
+      - name: Avisar a healthchecks.io del éxito
+        if: success()
+        env:
+          HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_URL }}
+        run: |
+          if [ -n "$HEALTHCHECKS_URL" ]; then
+            curl -fsS -m 10 --retry 3 "$HEALTHCHECKS_URL"
+          else
+            echo "HEALTHCHECKS_URL no configurada; se omite el aviso."
+          fi
+
+      - name: Avisar a healthchecks.io del fallo
+        if: failure()
+        env:
+          HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_URL }}
+        run: |
+          if [ -n "$HEALTHCHECKS_URL" ]; then
+            curl -fsS -m 10 --retry 3 "${HEALTHCHECKS_URL%/}/fail" || true
+          else
+            echo "HEALTHCHECKS_URL no configurada; se omite el aviso de fallo."
+          fi

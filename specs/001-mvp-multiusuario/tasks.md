@@ -1,0 +1,451 @@
+# Tareas 001 — MVP multiusuario
+
+- **Spec:** `specs/001-mvp-multiusuario/spec.md` (aprobada el 2026-12-10)
+- **Plan:** `specs/001-mvp-multiusuario/plan.md` (aprobado el 2026-12-10)
+- **ADR:** `docs/adr/001-arquitectura.md` (aprobado el 2026-12-10)
+- **Estado:** aprobado
+- **Fecha:** 2026-12-10
+- **Aprobado:** 2026-12-10
+
+## Cómo se trabaja
+
+- Una tarea a la vez, en orden. No se empieza T(n+1) sin cerrar T(n).
+- Tests primero: cada tarea añade o adapta sus tests antes de la implementación.
+- Después de cada tarea: `node --test` en verde y resumen de cambios.
+- No se instala nada ni se crea ninguna cuenta sin aprobación explícita en esa tarea.
+- Si una tarea revela que el plan no encaja, se para y se revisa el plan; no se improvisa.
+
+## Progreso
+
+| Tarea | Estado |
+|---|---|
+| T1 — Base, CI y entorno local | Hecha el 2026-12-10 |
+| T2 — Esquema, RLS, límites y datos | Hecha el 2026-12-10 |
+| T3 — Auth y sesión | Hecha el 2026-12-10 |
+| T4 — Lógica pura | Hecha el 2026-12-11 |
+| T5 — API del diario | Hecha el 2026-12-12 |
+| T6 — Interfaz | Hecha el 2026-12-12 |
+| T7 — Migración manual | Hecha el 2026-12-12 |
+| T8 — Copias, monitorización y runbooks | Hecha el 2026-12-12 |
+| T9 — Seguridad, accesibilidad y E2E | Hecha el 2026-12-13 |
+| T9 — Correcciones tras la validación (tanda 2) | Hecha el 2026-12-13 |
+| T9 — Correcciones tras la 2.ª validación (vuelta extra) | Hecha el 2026-12-14 |
+| T10 — Despliegue y cierre | Pendiente |
+
+## Resumen
+
+| Tarea | Qué entrega | Depende de | RF/RNF |
+|---|---|---|---|
+| T1 | Base del proyecto, CI y entorno local | — | RNF-13 |
+| T2 | Esquema, RLS, límites y datos de prueba | T1 | RF-6, RF-7, RF-10, RNF-4 |
+| T3 | Auth, sesión de 30 días y cookies | T2 | RF-1 a RF-5 |
+| T4 | Lógica pura portada y tests | T1 | RF-8, RF-9, RF-10 |
+| T5 | API del diario | T2, T3 | RF-7, RF-11 |
+| T6 | Interfaz del diario y estados | T4, T5 | RF-7 a RF-13 |
+| T7 | Migración manual | T2, T3, T5 | RF-14 |
+| T8 | Copias, monitorización y runbooks | T2 | RNF-6, RNF-5 |
+| T9 | Seguridad, accesibilidad y E2E | T6, T7, T8 | RF-13, RNF-1 a RNF-15 |
+| T10 | Despliegue y cierre | T9 | Criterios de finalización |
+
+---
+
+## T1 — Base del proyecto, CI y entorno local
+
+**Objetivo:** que exista un proyecto Astro que arranca en local, con TypeScript, tests y CI, sin lógica de negocio todavía.
+
+**Pasos**
+
+1. Pedir aprobación para instalar dependencias de desarrollo: `astro`, `@astrojs/cloudflare`, `typescript`, `@supabase/supabase-js`, `@supabase/ssr` y `supabase` (CLI).
+2. Crear `package.json` con scripts: `dev`, `build`, `preview`, `check`, `test` (`node --test tests/unit`), `test:api`, `test:e2e`.
+3. Crear `astro.config.mjs` con el adaptador de Cloudflare y `output: 'server'` solo en las rutas que lo necesiten; el resto estático.
+4. Crear `tsconfig.json` estricto y `src/env.d.ts`.
+5. Crear `.env.example` con nombres vacíos: `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `APP_URL`, `R2_*`, `BACKUP_AGE_PUBLIC_KEY`. `.gitignore` incluye `.env`, `.env.*` (salvo `.env.example`), `node_modules`, `dist`, `.astro`.
+6. Estructura mínima de carpetas: `src/pages`, `src/components`, `src/lib`, `src/styles`, `supabase/migrations`, `scripts`, `tests/unit`, `tests/api`, `tests/seguridad`, `tests/e2e`, `docs/runbooks`, `.github/workflows`.
+7. `src/pages/index.astro` de prueba que solo dice «Diario de Estudio» y pasa `astro check`.
+8. `.github/workflows/ci.yml`: `npm ci`, `node --test tests/unit`, `npx astro check`, `npm audit --omit=dev`.
+9. `README` breve de arranque local (sin secretos).
+
+**Tests / verificación**
+
+- `npm run build` termina sin errores.
+- `npx astro check` sin errores de tipos.
+- CI en verde en un push de prueba.
+- `node --test` sigue pasando los 90 tests del legado en `tests/legacy/heat-map.test.cjs`.
+
+**Hecho cuando:** el proyecto arranca en local, compila, pasa tipos y CI, y no hay ninguna credencial en el repositorio.
+
+**Pendiente de aprobación:** instalar dependencias y crear el repositorio remoto si aún no existe.
+
+---
+
+## T2 — Esquema, RLS, límites y datos de prueba
+
+**Objetivo:** base de datos completa y probada, con aislamiento por usuario demostrado antes de escribir la API.
+
+**Pasos**
+
+1. `supabase/migrations/0001_esquema.sql`:
+   - `usuarios` (`id uuid PK` → `auth.users(id) on delete cascade`, `email text unique not null`, `email_verificado boolean not null default false`, `creadoEn timestamptz not null default now()`).
+   - `sesiones_estudio` (`id uuid PK`, `usuario_id uuid not null` → `usuarios(id) on delete cascade`, `fecha date not null`, `tema text not null` con `check (length(btrim(tema)) > 0)`, `minutos numeric not null` con `check (minutos > 0 and minutos <> 'NaN'::numeric)`, `creadoEn`, `actualizadoEn`, `origen_id text`).
+   - `objetivos` (`usuario_id uuid PK` → `usuarios(id) on delete cascade`, `minutos integer not null` con `check (minutos between 1 and 10080)`, `actualizadoEn`).
+   - Únicos e índices: `unique (usuario_id, origen_id)` parcial `where origen_id is not null`; `(usuario_id, creadoEn desc)`; `(usuario_id, fecha)`.
+2. Triggers:
+   - `set_actualizadoEn` en `sesiones_estudio` y `objetivos`.
+   - `set_usuario_id` en `sesiones_estudio` y `objetivos`: en peticiones normales fuerza `usuario_id = auth.uid()` y rechaza un valor distinto; con `service_role` respeta el valor indicado (migración).
+   - `sync_usuario` sobre `auth.users` (`after insert or update`): inserta o actualiza `usuarios`.
+3. `supabase/migrations/0002_rls.sql`: `enable row level security` en las tres tablas y políticas `select/insert/update/delete` con `usuario_id = auth.uid()`; en `usuarios` solo `select` propio. Sin política para `anon`.
+4. `supabase/migrations/0003_limites.sql`: tabla `limites (clave text PK, ventana_inicio timestamptz, contador int)` y función `consumir_limite(p_clave, p_maximo, p_ventana_segundos)` con `security definer`, `search_path = public, pg_temp`.
+5. `supabase/seed.sql`: dos usuarios ficticios, sesiones repartidas en 60 días (incluidas futuras), un objetivo y un `origen_id` de ejemplo.
+6. `tests/seguridad/autorizacion.test.js` (contra Supabase local): matriz completa con usuario A y B sobre las tres tablas; recurso ajeno = 0 filas o error, nunca datos.
+7. `tests/api/esquema.test.js`: constraints (tema vacío, minutos ≤ 0, `NaN`, objetivo fuera de rango, `origen_id` duplicado por usuario), triggers y `on delete cascade`.
+
+**Tests / verificación**
+
+- `supabase db reset` aplica las migraciones y el seed sin errores.
+- La matriz de autorización pasa en los cuatro verbos y las tres tablas.
+- Borrar un usuario de `auth.users` borra sus sesiones y su objetivo.
+- `creadoEn` y `actualizadoEn` los pone el servidor; un `insert` con valores del cliente no los respeta.
+
+**Hecho cuando:** RLS está activo, probado con dos usuarios y no existe ninguna consulta sin política.
+
+---
+
+## T3 — Auth, sesión de 30 días y cookies
+
+**Objetivo:** registro, verificación, login, recuperación, cierre y sesión deslizante de 30 días, con cookies HttpOnly.
+
+**Pasos**
+
+1. `src/lib/supabase/servidor.ts`: cliente con `@supabase/ssr`, lectura y escritura de cookies `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`.
+2. `src/lib/auth.ts`: helpers de sesión, redirección a `/entrar`, mensajes en español y `requireUser()` para endpoints.
+3. `src/middleware.ts`: refresco de sesión, `Max-Age` deslizante de 30 días, redirección si no hay sesión, cabeceras de seguridad y comprobación de `Origin` en métodos de escritura.
+4. Endpoints:
+   - `POST /api/auth/registro`: email, contraseña, casilla de edad y privacidad; alta genérica exista o no la cuenta; `emailRedirectTo` al dominio de la app.
+   - `GET /api/auth/verificar`: valida `token_hash` y `type`, crea sesión y redirige al diario.
+   - `POST /api/auth/reenviar`: reenvía verificación con límite.
+   - `POST /api/auth/login`: credenciales, aviso si falta verificar.
+   - `POST /api/auth/recuperar` y `POST /api/auth/restablecer`: enlace de 1 h; al cambiar contraseña se revocan las demás sesiones.
+   - `POST /api/auth/logout`: borra cookies y revoca.
+5. Aplicar límites de `consumir_limite`: alta 3/h por IP, login 5/15 min por email o IP, recuperación 3/h, reenvío 5/h.
+6. Limpieza de sesiones inactivas durante 30 días: elegir `pg_cron` si el plan Free lo permite; si no, endpoint protegido invocado por el cron de GitHub Actions. Documentar la elección.
+7. Páginas mínimas: `entrar.astro`, `crear-cuenta.astro`, `recuperar.astro`, `restablecer.astro`, `verificar.astro` con sus formularios y estados.
+8. Tests de contrato de auth y de expiración: cookie con `Max-Age` correcto, 401 sin sesión, 429 al superar límites, sesión renovada al usarla.
+
+**Tests / verificación**
+
+- Alta → correo → verificación → login → diario, en local con Inbucket/Mailpit.
+- Alta con email existente devuelve la misma respuesta y no revela nada.
+- Enlace de verificación caducado y reutilizado fallan con mensaje claro.
+- Recuperación con email inexistente devuelve la misma respuesta.
+- Tras 30 días simulados sin uso, la sesión no vale; al usarla antes, se renueva.
+- La cookie es `HttpOnly`; el token no está en `localStorage`.
+
+**Hecho cuando:** los flujos RF-1 a RF-5 funcionan en local y los tests de sesión y límites pasan.
+
+**Decisiones de ejecución (2026-12-10)**
+
+- Limpieza con `pg_cron` a las 03:17 UTC; borra sesiones de más de 30 días, `limites` y `recuperaciones` antiguas.
+- `astro:env` (`envField`) para las variables: Astro 7 ya no expone `locals.runtime.env`.
+- La verificación es `GET /api/auth/verificar`; no hace falta una página `verificar.astro`.
+- El plazo de 30 días se reescribe en cada visita, no solo al refrescar el token.
+- `POST /api/auth/restablecer` exige la cookie `recuperacion` que pone el enlace del correo.
+- El servidor local de correo es Mailpit (`http://127.0.0.1:54324`), no Inbucket.
+- La app antigua se movió a `legacy/`: Vite servía su `index.html` en `/` durante el desarrollo.
+
+---
+
+## T4 — Lógica pura portada y tests
+
+**Objetivo:** mover la lógica del legado a módulos ESM con `hoy` explícito, sin cambiar comportamiento.
+
+**Pasos**
+
+1. Crear `src/lib/fechas.js`, `src/lib/sesiones.js`, `src/lib/mapa.js`, `src/lib/objetivo.js`, `src/lib/validacion.js` con JSDoc y sin DOM ni red.
+2. Portar las funciones del plan §3 desde `app.js`, sustituyendo `fechaDeHoy()` por el parámetro `hoy`.
+3. Mantener el orden del mapa: validar → descartar futuras → deduplicar por `id`.
+4. Portar los 90 tests de `tests/legacy/heat-map.test.cjs` a `tests/unit/`, divididos por módulo, con los mismos casos y los mismos resultados.
+5. Añadir tests nuevos: cambio de mes y año, año bisiesto, DST, sesión futura que no reserva `id`, duplicados con distinto `id`, minutos `0`, negativos, `NaN` e infinitos, objetivo 1 y 10 080, porcentaje > 100.
+
+**Tests / verificación**
+
+- `node --test tests/unit` con ≥ 90 casos, todos en verde.
+- Ningún uso de `toISOString()`, `new Date()` sin argumentos ni `new Date("AAAA-MM-DD")` en `src/lib`.
+- Búsqueda de `Date` en los módulos puros: solo `parseFechaLocal` y `sumarDias` construyen fechas locales.
+
+**Hecho cuando:** la lógica pura es independiente del DOM y reproduce exactamente el comportamiento del legado.
+
+**Hecho (2026-12-11)**
+
+- Archivos creados: `src/lib/fechas.js`, `src/lib/sesiones.js`, `src/lib/mapa.js`, `src/lib/objetivo.js`, `src/lib/validacion.js` (módulos ESM con JSDoc, sin DOM/red, con `hoy` explícito).
+- Tests nuevos: `fechas.test.js` 19, `sesiones.test.js` 47, `mapa.test.js` 30, `objetivo.test.js` 13, `validacion.test.js` 10 (total 119).
+- Verificación: `npm test` 218/218 en verde (legado + unitarios previos + nuevos); `npx astro check` 0 errores.
+- Decisiones: no se portó el test de contraste que lee `legacy/styles.css` (no es lógica pura; se cubrirá en la tarea de interfaz) ni los tests de `cargarSesiones` con `localStorage` (T4 exige módulos sin DOM/almacenamiento).
+
+---
+
+## T5 — API del diario
+
+**Objetivo:** endpoints de lectura y escritura de sesiones y objetivo, con validación, idempotencia y autorización.
+
+**Pasos**
+
+1. `GET /api/diario`: devuelve `{ sesiones, objetivo }` del usuario autenticado, sesiones ordenadas por `creadoEn` descendente, sin paginar.
+2. `POST /api/sesiones`: valida con `validarSesionNueva`; el `id` lo manda el cliente (UUID v4); `insert ... on conflict (id) do nothing` + lectura; devuelve la sesión existente o creada; 201/200.
+3. `PUT /api/objetivo`: `upsert` con validación 1–10 080; devuelve el objetivo.
+4. `DELETE /api/objetivo`: borra la fila; 204.
+5. `GET /api/salud`: `select 1`, sin PII, sin auth, respuesta mínima.
+6. Errores homogéneos: 400 JSON inválido, 401 sin sesión, 404 recurso ajeno, 422 validación, 429 límite; mensajes en español, sin detalles técnicos.
+7. Límite de escritura: máximo 60 sesiones/objetivos por minuto y usuario (trigger o comprobación en la función).
+8. Tests de contrato por endpoint y de integración contra Supabase local, incluida la idempotencia y el aislamiento.
+
+**Tests / verificación**
+
+- El mismo `id` dos veces devuelve una sola fila.
+- Un `id` de otro usuario no se revela ni se sobrescribe.
+- `usuario_id`, `creadoEn` y `actualizadoEn` enviados por el cliente se ignoran.
+- `/api/diario` sin cookie devuelve 401.
+- `/api/salud` responde < 500 ms y no filtra datos.
+
+**Hecho cuando:** la API cubre RF-7, RF-10 y RF-11 y ningún test puede leer datos de otro usuario.
+
+**Hecho (2026-12-12)**
+
+- Archivos: `src/pages/api/diario.ts`, `sesiones.ts`, `objetivo.ts`, `salud.ts`, `src/lib/diario.ts`, `tests/api/diario.test.js`.
+- Verificación: `npm run test:api` 36/36 (0 fallos, ~48 s), `npm test` 218/218, `npx astro check` 0 errores, `build` correcto.
+- Decisiones: idempotencia por conflicto de PK (`23505`) + lectura con RLS (200 si es del usuario, 404 genérico si es de otro); `usuario_id`/`creadoEn`/`actualizadoEn` del cliente ignorados; límite de escritura 60/min por usuario con `consumir_limite` (sin migración); `DELETE /api/objetivo` idempotente 204; `/api/salud` con `select 1` sin auth ni PII.
+- Tests: el contrato arranca `astro dev` en el puerto 4323; el teardown en Windows lanza Astro con `node` (sin `npx.cmd`/`shell`) y mata el árbol con `taskkill /T /F`; `test:api` usa `--test-force-exit` como red de seguridad; la limpieza de límites de prueba usa `like 'login%'` para cubrir `login:<email>` y `login-ip:<ip>`.
+
+---
+
+## T6 — Interfaz del diario y estados
+
+**Objetivo:** el diario completo, con el diseño actual y todos los estados, accesible y sin conexión controlada.
+
+**Pasos**
+
+1. Componentes Astro: formulario de sesión, resumen (racha, mejor racha, minutos, días), mapa de 52 semanas, objetivo y lista.
+2. `src/pages/index.astro` protegido por middleware: carga `/api/diario`, calcula en cliente con la fecha local y renderiza.
+3. Estilos «hoja de cuaderno» portados de `styles.css`, responsive a 320 px y zoom 200 %.
+4. Estados: carga con `aria-busy`, vacío, error con `role="alert"`, éxito tras confirmar el servidor, aviso sin conexión.
+5. Sin conexión: `navigator.onLine` + fallo de red; aviso persistente, escritura deshabilitada, datos marcados como no actualizados; al volver, revalidar. Sin service worker.
+6. Sincronización: tras cada escritura se usa la respuesta; al recuperar foco y al volver la conexión, se pide `/api/diario`.
+7. Accesibilidad: foco visible, orden de tabulación, etiquetas, contraste, mensajes anunciados, foco al primer error.
+8. Página `privacidad.astro` con aviso legal, finalidad, base jurídica, conservación y contacto para derechos.
+
+**Tests / verificación**
+
+- Formulario: errores de fecha, tema vacío, minutos ≤ 0 y fecha futura aceptada con aviso de que no suma.
+- Racha, mejor racha, semana, mes y mapa coinciden con los tests unitarios.
+- Con `offline` en DevTools: aviso visible, botón deshabilitado, sin peticiones en cola.
+- Al volver: los datos se revalidan y el aviso desaparece.
+- Teclado completo, 375 px, 320 px, zoom 200 % y scroll del mapa.
+
+**Hecho cuando:** la app se usa igual que la actual, con los estados y la accesibilidad de RF-12 y RF-13.
+
+**Hecho (2026-12-12)**
+
+- Archivos: `src/pages/index.astro`, `src/components/{Cabecera,Avisos,Rachas,Resumen,Objetivo,MapaCalor,FormularioSesion,ListaSesiones}.astro`, `src/scripts/diario.js`, `src/styles/global.css`, `src/pages/privacidad.astro`, `src/lib/contacto.ts`.
+- Comportamiento: cálculo en cliente con fecha local (`hoy` explícito) y lógica pura reutilizada; estados de carga/vacío/error/éxito; sin conexión con aviso persistente y escritura deshabilitada, datos visibles sin cola ni `localStorage`/service worker y revalidación al volver `online`/foco; paridad funcional con el legado.
+- Verificación: `npm test` 218/218, `npx astro check` 0 errores, `npm run build` correcto; navegador (alta/racha/objetivo, validación con foco, estado vacío, mapa con teclado, offline/online y red caída), 320 y 375 px sin desbordes y zoom 200 % equivalente; texto con contraste ≥ 4,5:1.
+- Decisiones/correcciones: componentes Astro separados (sin cambiar ids/clases/ARIA); «Este mes» a un solo elemento (`textoDias`); el evento `offline` ya no duplica el mensaje en `#aviso-error`; `CORREO_CONTACTO` provisional en `src/lib/contacto.ts` (TODO T10); la toolbar de Astro solo aparece en dev.
+
+---
+
+## T7 — Migración manual
+
+**Objetivo:** importar los datos de la app antigua en la cuenta correcta, sin duplicados y sin filtrar datos personales.
+
+**Pasos**
+
+1. `scripts/exportar.js`: ejecutado en el navegador viejo (consola o marcador) genera el JSON versionado `diario-de-estudio/export` v1 con sesiones y objetivo.
+2. `scripts/importar.js`:
+   - Flags: `--email`, `--archivo`, `--dry-run`, `--objetivo=conservar|importar`.
+   - Acepta el formato versionado, un array crudo y un objetivo suelto.
+   - Valida cada sesión con las reglas de RF-7; las futuras se aceptan.
+   - Comprueba cuenta existente y verificada; si no, aborta.
+   - `origen_id` = `id` original; si falta, hash estable de los valores crudos.
+   - Idempotente por `(usuario_id, origen_id)`.
+   - Informe: total, importadas, omitidas, inválidas; sin contenido de sesiones.
+   - `--dry-run` no escribe nada.
+3. `docs/runbooks/migracion.md`: pasos previos, exportación, ejecución, comprobación, borrado del archivo.
+4. Tests: dry-run, importación, reimportación, inválidos, cuenta inexistente, cuenta sin verificar, objetivo existente con cada opción.
+
+**Tests / verificación**
+
+- `--dry-run` deja la base exactamente igual.
+- Importar dos veces el mismo archivo no duplica.
+- El archivo no se registra en logs ni se sube al repositorio.
+- Tras importar, el usuario ve su historial y su racha como en la app antigua.
+
+**Hecho cuando:** RF-14 está cubierto, con runbook y pruebas de idempotencia.
+
+**Hecho (2026-12-12)**
+
+- Archivos: `scripts/importar.js` (ya existía; corregido para preservar `creadoEn`), `scripts/exportar.js` (ya existía), `docs/runbooks/migracion.md` (nuevo), `tests/api/importacion.test.js` (9 casos, ya existía).
+- Comportamiento: `--dry-run` no escribe; importa sesiones válidas (futuras incluidas), omite inválidas, preserva `origen_id` (id original o `hash:` estable) y `creadoEn`; reimportar es idempotente por `(usuario_id, origen_id)`; con objetivo existente exige `--objetivo=conservar|importar` y sin flag aborta sin escribir; informe solo con recuentos.
+- Verificación: `npm run test:api` 46/46, `npm test` 218/218, `npx astro check` 0 errores; prueba manual del CLI (aborto sin flag, dry-run sin cambios, importación real con `origen_id`/`creadoEn`, reimportación 0 nuevas) y limpieza dejando Ana 12 sesiones + objetivo 300 y Bruno 1 sesión; sin archivos de export en el repo.
+- Decisiones: el CLI usa la conexión directa de Postgres (sin RLS); las inserciones van en una transacción y desactivan solo el trigger `preparar_sesion` para conservar el `creadoEn` original (el trigger se reactiva al terminar; si falla, `rollback to savepoint` lo restaura); se documenta `SUPABASE_DB_URL` para staging/producción y que la clave de servicio nunca va al navegador.
+
+---
+
+## T8 — Copias, monitorización y runbooks
+
+**Objetivo:** cumplir RNF-6 y RNF-5 sin pagar, con avisos cuando algo falla.
+
+**Pasos**
+
+1. `.github/workflows/backup.yml`: cron 03:00 UTC y `workflow_dispatch`; `supabase db dump` o `pg_dump`; cifrado con `age`; subida a R2 con nombre `AAAA-MM-DD.sql.age`; borrado del temporal.
+2. Ciclo de vida en R2: 90 días; bucket privado; credenciales solo en GitHub Secrets.
+3. Alerta de copia ausente a las 26 h: dead-man's switch externo gratuito o Worker cron; elegir y documentar.
+4. Monitor cada 5 minutos contra `/api/salud` con alerta por correo; petición diaria de keep-alive.
+5. Runbooks: `copias.md`, `restauracion.md`, `pausa.md`, `despliegue.md`.
+6. Ensayo de restauración completo en staging, con fecha y resultado anotados.
+7. Export manual mensual: procedimiento y recordatorio.
+
+**Tests / verificación**
+
+- El workflow genera un archivo cifrado y lo sube; sin la clave no se puede leer.
+- Restauración en staging desde la copia más reciente: tablas, filas y RLS correctos.
+- Simular copia ausente dispara la alerta.
+- `/api/salud` caído dispara la alerta.
+- El proyecto sigue activo tras 8 días sin uso real.
+
+**Hecho cuando:** hay una copia diaria restaurada con éxito y las alertas se han probado.
+
+**Hecho (2026-12-12)**
+
+- Archivos: `scripts/copia.js`, `tests/unit/copia.test.js`, `.github/workflows/backup.yml`, `.github/workflows/monitor.yml`, `docs/runbooks/copias.md`, `docs/runbooks/restauracion.md`, `docs/runbooks/pausa.md` y `docs/runbooks/despliegue.md`.
+- Comportamiento: `copia.js` vuelca esquema de `public` + datos de `public` y `auth` con la CLI de Supabase (o `pg_dump` si no está) en un único `.sql`; usa la fecha local para el nombre, se niega a escribir dentro del repositorio, cifra con `age` y `AGE_RECIPIENT` cuando están disponibles y avisa sin fallar en silencio si faltan. Tests de nombre local, argumentos, decisión de cifrado, rutas y volcado válido.
+- Workflows: `backup.yml` (03:00 UTC, `workflow_dispatch`, cifrado, R2, limpieza con `if: always()`, ping de éxito/fallo a healthchecks.io) y `monitor.yml` (03:30 UTC a `/api/salud`). Sin secretos en el YAML.
+- Ensayo local: copia de 102 KB en Temp, restaurada en la base nueva `restauracion_t8`; recuentos original/restaurado 2/13/1 usuarios/sesiones/objetivos, 2 `auth.users`, 7 políticas RLS; aislamiento 12 vs 1 sesiones. Base temporal y archivos borrados. Sin `age` local; se usó Docker porque no hay `psql`/`pg_dump` en PATH.
+- Pendiente para T10: crear repositorio/GitHub, R2 privado con ciclo de vida de 90 días, secretos (`SUPABASE_DB_URL`, `AGE_RECIPIENT`, R2, `HEALTHCHECKS_URL`, `SALUD_URL`), healthchecks.io (26 h), UptimeRobot (5 min), activar workflows y ensayo de restauración en staging. El workflow no se ha ejecutado.
+
+---
+
+## T9 — Seguridad, accesibilidad y E2E
+
+**Objetivo:** validar el sistema completo antes de producción.
+
+**Pasos**
+
+1. Revisión de seguridad: RLS de cada tabla, cabeceras, CSRF, cookies, límites, errores sin filtraciones, secretos fuera del repositorio, dependencias auditadas.
+2. E2E con Playwright en staging: registro → verificación → login → crear sesión → racha → mapa → objetivo → recargar → logout → recuperación.
+3. E2E de dos usuarios en dos contextos: nunca se ven datos.
+4. axe en las páginas principales; revisión manual de teclado, contraste, 320/375 px y zoom 200 %.
+5. Pruebas de RNF-3: 10 000 sesiones, API < 500 ms y cálculos < 500 ms.
+6. Pruebas de RNF-4: alta, login, recuperación, reenvío y escritura superan sus límites con 429.
+7. Revisión de textos en español y mensajes de error.
+
+**Tests / verificación**
+
+- Todo el recorrido E2E en verde y repetible.
+- Cero hallazgos críticos de seguridad abiertos.
+- Cálculos y API dentro de los tiempos.
+- Informe de accesibilidad con los problemas corregidos o justificados.
+
+**Hecho cuando:** los criterios de finalización de la spec están verificados uno por uno, con evidencia.
+
+**Parcial (2026-12-12) — Parte A**
+
+- Dependencias: `@playwright/test` 1.66.0 y `@axe-core/playwright` 4.14.1 (dev) + Chromium. Script `test:e2e`.
+- Archivos: `playwright.config.js`, `tests/e2e/ayuda.js`, `global-setup.js`, `global-teardown.js`, `recorrido-completo.spec.js`, `dos-usuarios.spec.js`, `accesibilidad.spec.js`, `responsive.spec.js` y `tests/README.md`; `.gitignore` añade `blob-report/`.
+- Ejecución local contra `astro dev` en `127.0.0.1:4321`, Chromium, 1 worker: 5 tests en 2,3 min y 2,1 min en dos pasadas seguidas, en verde y sin restos.
+- Cobertura: alta + verificación desde Mailpit + login + sesión + racha/mes + objetivo 300 + recarga + cierre + recuperación; aislamiento Ana/Bruno en interfaz, mapa y `/api/diario`; axe en `/`, `/entrar`, `/crear-cuenta`, `/recuperar` y `/privacidad` sin violaciones `serious`/`critical`, etiquetas de formulario y foco en el primer error; 375/320 px sin desbordes, mapa con scroll interno, 640×900 (aproximación a zoom 200 %) y flecha derecha del mapa con foco visible.
+- Limpieza: `afterAll` borra por tema `E2E ` y por usuario `e2e-...@ejemplo.test`; `global-teardown` barre restos. Verificado: Ana 12 sesiones y objetivo 300, Bruno 1 sesión y sin objetivo, 2 `auth.users`, 0 filas `E2E `.
+- `npm test` 232/232, `npm run test:api` 46/46, `npx astro check` 0 errores. El 4321 queda libre.
+- Decisiones: el alta vive en `/crear-cuenta` (no `/registro`); los enlaces del correo se abren sobre `127.0.0.1` para no mezclar cookies con `localhost`; los límites se limpian al inicio de cada pasada (`login%`, `alta%`, `recuperar%`, `recuperacion%`, `reenvio%`, `escritura%`); `main h1` evita los `h1` que añade la toolbar de Astro en dev; la configuración añade `System32` al `PATH` porque Playwright cierra el servidor con `taskkill` y algunos entornos (Git Bash) no lo tienen, lo que colgaba el proceso.
+- Pendiente para la parte B: revisión de seguridad, rendimiento con 10 000 sesiones, 429 de los límites, revisión de textos y marcar T9.
+
+**Hecho (2026-12-13) — Parte B**
+
+- Informe completo en `docs/seguridad/revision-t9.md` (checklist con estados OK / corregido / pendiente T10).
+- Seguridad: RLS verificada en las cinco tablas (`limites` y `recuperaciones` internas incluidas) y `EXECUTE` de `consumir_limite()` y `limpiar_sesiones_inactivas()` solo para `service_role`. 7 tests nuevos (sin duplicar) en `tests/seguridad/autorizacion.test.js` y `tests/api/limites.test.js`: escritura anónima, objetivo a nombre ajeno, update/delete de `usuarios`, escritura en `limites`, lectura/escritura de `recuperaciones`, privilegios de las funciones y RLS en cinco tablas.
+- **Hallazgo corregido (CSP):** con `script-src 'self'` los `<script type="module">` en línea de las páginas se habrían bloqueado en producción. Ahora `astro.config.mjs` activa `security.csp` (hashes por página) y el middleware solo añade `frame-ancestors 'none'` a la política existente; se quitó el único estilo en línea (`Cabecera.astro`). Verificado en el build servido con `wrangler dev`: CSP con hashes, `style-src 'self'`, sin errores en consola (Chrome) en `/entrar` y en el diario.
+- CSRF (403 con `Origin` ajeno y sin cookies), cookies (`HttpOnly`, `SameSite=Lax`, `Path=/`, 30 días; `recuperacion` 900 s), errores genéricos sin trazas (404, 400, 413, 401) y `usuario_id`/`creadoEn` del cliente ignorados: comprobados por HTTP. Página 404 propia en español.
+- Secretos: solo en `.env` (ignorado); `.env.example` sin valores; sin claves en código, tests ni docs. `npm audit`: 5 moderadas en `css-what` → `svgo` → `astro`, arreglo con ruptura; documentado sin actualizar.
+- RNF-3 con usuario temporal y 10 000 sesiones (borrados después): cálculos 280 ms en total (`calcularRacha` 65, mejor racha 66, semana 46, mes 46, mapa 57) y `GET /api/diario` 581 ms de mediana (1,98 MB); con carga normal, mediana 85 ms y p95 111 ms. **Decisión (2026-12-13):** se acepta como excepción de v1 que `GET /api/diario` tarde ~581 ms con 10 000 sesiones, porque la paridad estricta exige devolver la lista completa sin paginación. Se mantiene el objetivo de < 500 ms para cálculos y para uso normal; para v1.1 se propone paginación o resumen en servidor. Test permanente ligero en `tests/unit/rendimiento.test.js` (10 000 sintéticas, tope 2 s).
+- RNF-4 por HTTP: alta 3/h → 429 a la 4.ª; login 5/15 min → 429 a la 6.ª; recuperación 3/h → 429 a la 4.ª; reenvío 5/h → 429 a la 6.ª; escrituras 60/min → 429 a la 61.ª. Mismo mensaje con cuenta real e inventada; el 429 no bloquea el resto de peticiones ni la lectura. `public.limites` quedó vacía.
+- Textos y ARIA: `aria-live` redundante fuera donde ya hay `role="alert"`, aviso de verificación/reenvío anunciado, foco al primer campo inválido en las cuatro pantallas, mensajes de privacidad corregidos, favicon en línea. **Decisión (2026-12-13) — RF-7:** se retirará en código el atributo `maxlength="200"` del tema por coherencia con RF-7, que no impone límite funcional de longitud; el texto de RF-7 no cambia.
+- Verificación final: `npm test` 234/234, `npm run test:api` 53/53, `npm run test:e2e` 5/5 y `npx astro check` 0 errores. Semilla intacta (2 usuarios, 13 sesiones, objetivo 300) y puertos 4321–4323 libres.
+- Pendiente T10: CSP/HSTS/`Secure` reales en HTTPS, `npm audit` tras actualizar Astro, origen no expuesto (fiabilidad de `CF-Connecting-IP`), restauración trimestral y despliegue.
+
+**Correcciones tras la validación — tanda 2 (2026-12-13)**
+
+- **RF-9 (scroll y día activo):** la primera carga coloca `#mapa-scroll` en el extremo derecho (semana actual, respetando RTL) cuando el contenedor ya es visible; al repintar (guardar, revalidar, foco) se conservan el día activo y `scrollLeft`, y si el día ya no está en el mapa se vuelve a hoy y al extremo derecho. Las flechas usan `focus({ preventScroll: true })` + `scrollIntoView({ block: "nearest", inline: "nearest" })`. La elección del día activo es la función pura `elegirDiaActivo()` de `src/lib/mapa.js`, con 3 tests unitarios.
+- **RF-10 (barra de progreso):** `#objetivo-barra` (`role="progressbar"`, `aria-valuemin/max/now` y `aria-label` en español) con relleno limitado al 100 % y estilos de regla de cuaderno; oculta cuando no hay objetivo, junto con el porcentaje.
+- **RF-5 (sesión caducada):** el middleware redirige a `/entrar?sesion=caducada&volver=…` solo en páginas protegidas (las APIs siguen con 401 JSON) y `/entrar` muestra «Tu sesión ha caducado. Vuelve a iniciar sesión.». `volver` sigue pasando por `destinoInterno`; `sesion` se compara con un valor fijo y no se refleja. Los 401 del cliente redirigen también con el aviso.
+- **RF-13 (ARIA de errores):** los errores de campo del formulario de sesión y del objetivo pasan a `role="alert"`; `#aviso-error` sigue reservado a fallos de red/servidor, sin anuncios duplicados.
+- **RF-1 (alta):** la casilla acepta «política de privacidad y términos del servicio» (ambos enlazan a `/privacidad`, sin página nueva) y cualquier error de validación vacía los campos de contraseña sin borrar email ni casillas.
+- **Tests:** 3 unitarios nuevos (`elegirDiaActivo`) y 3 E2E nuevos (`tests/e2e/mapa-y-objetivo.spec.js`) para scroll inicial/día activo, barra de objetivo y aviso de caducidad. `npm test` 237/237, `npm run test:api` 57/57, `npm run test:e2e` 8/8 en dos pasadas seguidas y `npx astro check` 0 errores. La suite E2E limpia solo los contadores de login antes de cada entrada porque ya hace más de 5 logins por IP en una pasada (el límite se prueba en `tests/api`).
+
+**Correcciones tras la 2.ª validación — vuelta extra (2026-12-14)**
+
+- **RNF-1 / redirección abierta:** `destinoInterno()` rechaza caracteres de control C0 y DEL, rutas que no empiezan por una sola barra (`//`, `/\`) y cualquier destino cuyo origen resuelto con el parser WHATWG no coincida con la base; devuelve `/`. Test con `"/\t/evil.com"`, `"/\n/evil.com"`, `"/\r\n/evil.com"`, `"/\\evil.com"`, `"//evil.com"`, `"https://evil.com"` y rutas válidas con query y hash.
+- **T9 E2E determinista:** `dos-usuarios.spec.js` crea la sesión de 45 min en un día vacío a 60 días (la semilla usa hoy, los 31 días anteriores y hoy + 3), dentro del rango del mapa y con nivel 3 esperado según `src/lib/mapa.js`; ya no depende de la fecha del seed. Comprueba que la celda está a nivel 0 antes y mantiene el aislamiento de Ana/Bruno (lista, mapa, totales y `/api/diario`).
+- **RF-5:** el aviso de sesión caducada usa el texto exacto del Anexo B: «Tu sesión ha caducado. Vuelve a iniciar sesión.».
+- **Limpieza y documentación:** `global-teardown.js` borra los contadores técnicos de `public.limites`; `docs/seguridad/revision-t9.md` actualizado (maxlength retirado, recuentos y correcciones de la tanda 2).
+- **Tests:** 238 unitarios, 57 API, 8 E2E (dos pasadas seguidas) y `npx astro check` 0 errores.
+
+---
+
+## T10 — Despliegue y cierre
+
+**Objetivo:** producción funcionando en el dominio propio, con documentación y memoria al día.
+
+**Pasos**
+
+1. Crear cuentas gratuitas (con aprobación): Supabase, Cloudflare y Resend. Configurar dominio y `auth.<dominio>`.
+2. Proyecto `staging` y `prod` en Supabase, región UE; migraciones aplicadas; RLS verificada en ambos.
+3. Cloudflare Pages conectado al repositorio; variables por entorno; preview de staging y producción con aprobación manual.
+4. SMTP de Resend en Supabase, SPF/DKIM/DMARC y prueba real en Gmail y Outlook.
+5. Desplegar, ejecutar la lista de validación del ADR §10 y la de la spec §8.
+6. Actualizar `AGENTS.md`, `MEMORY.md`, `README` y `docs/runbooks`.
+7. Revisión de coste: confirmar 0 €/mes y anotar la fecha de la próxima revisión trimestral.
+
+**Tests / verificación**
+
+- Producción responde en el dominio propio con HTTPS.
+- Dos usuarios reales de prueba no se ven entre sí.
+- Correos llegan a bandeja de entrada.
+- Copia diaria activa y primera restauración programada.
+- Coste real del mes: 0 € además del dominio.
+
+**Hecho cuando:** producción está en uso, documentada y con copias y alertas funcionando.
+
+**En curso (2026-12-14) — paso local previo**
+
+- Hecho:
+  - Repositorio git inicializado en la rama `main` (sin remoto), commit inicial con T1–T9.
+  - `.gitignore` revisado: ignora `.env`, `.env.*` (salvo `.env.example`), `.dev.vars`, `.astro/`, `dist/`, `.wrangler/`, `node_modules/`, `test-results/`, `playwright-report/`, `blob-report/`, `*.age`, `*.sql.age`, `diario-de-estudio-export*.json`, `*.log`, `.DS_Store`, `Thumbs.db`, `.vs/`, `.vscode/` y `.idea/`; no ignora `supabase/seed.sql`, `supabase/migrations/` ni `tests/`.
+  - Dominio decidido: `estudiaza.com` (se comprará). Región Supabase: Fráncfort (UE).
+  - README con sección «Entornos y despliegue».
+- Pendiente:
+  - Comprar el dominio y configurar DNS en Cloudflare (`estudiaza.com` y `auth.estudiaza.com`).
+  - Crear cuentas (con aprobación) y repositorio en GitHub; primer push.
+  - Proyectos Supabase `staging` y `prod` en Fráncfort, migraciones aplicadas, RLS verificada y `api.max_rows = 100000`.
+  - Cloudflare Pages conectado, variables por entorno, preview de staging y producción con aprobación manual.
+  - Resend/SMTP en Supabase Auth, SPF/DKIM/DMARC y prueba real en Gmail y Outlook.
+  - Bucket R2 privado con ciclo de vida de 90 días y secretos de `backup.yml`/`monitor.yml`.
+  - healthchecks.io (26 h) y UptimeRobot (5 min) apuntando a `/api/salud`; workflow de copia ejecutado a mano.
+  - Ensayo de restauración en staging, E2E contra staging con `BASE_URL`, lista de validación del ADR §10 y de la spec §8.
+  - Revisión de coste (0 €/mes además del dominio) y sustituir el correo provisional de `src/lib/contacto.ts`.
+
+---
+
+## Riesgos de la ejecución
+
+| Riesgo | Cuándo se ve | Qué se hace |
+|---|---|---|
+| El plan Free no permite `pg_cron`. | T3 | Limpieza por endpoint protegido + cron de GitHub Actions. |
+| Cloudflare Pages no admite el tamaño del bundle. | T1/T6 | Dividir islas y mover lógica al cliente. |
+| RLS y triggers chocan en el alta. | T2/T3 | Probar el trigger de `auth.users` con alta real en local. |
+| Límites bloquean pruebas E2E. | T9 | Claves de prueba y ventanas ampliadas solo en staging. |
+| La restauración no es trivial. | T8 | Ensayo completo, no solo comprobar que el archivo existe. |
+| El coste se dispara. | T10 | Parar y revisar el ADR antes de activar nada de pago. |
+
+## Dudas abiertas
+
+- Dominio exacto y región (Frankfurt o París): antes de T1/T10.
+- `pg_cron` frente a cron externo: T3.
+- Dead-man's switch: T8.
+- Aprobación para instalar dependencias y crear cuentas: T1 y T10.

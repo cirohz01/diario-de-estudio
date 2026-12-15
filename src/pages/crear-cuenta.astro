@@ -1,0 +1,172 @@
+---
+import Base from "../layouts/Base.astro";
+
+export const prerender = false;
+---
+
+<Base titulo="Crear cuenta">
+  <h1>Crear cuenta</h1>
+  <p>Guarda tus sesiones de estudio y no pierdas la racha.</p>
+
+  <form id="formulario-alta" novalidate>
+    <label for="email">Email</label>
+    <input
+      id="email"
+      name="email"
+      type="email"
+      autocomplete="email"
+      required
+      autofocus
+    />
+    <p class="campo-error" data-error="email" role="alert" hidden></p>
+
+    <label for="password">Contraseña</label>
+    <input
+      id="password"
+      name="password"
+      type="password"
+      autocomplete="new-password"
+      minlength="8"
+      maxlength="128"
+      required
+    />
+    <p class="campo-error" data-error="password" role="alert" hidden></p>
+    <p>Entre 8 y 128 caracteres. Puedes usar espacios.</p>
+
+    <div class="opciones">
+      <input id="edad" name="edad" type="checkbox" />
+      <label for="edad">Tengo al menos 14 años.</label>
+    </div>
+    <p class="campo-error" data-error="edad" role="alert" hidden></p>
+
+    <div class="opciones">
+      <input id="privacidad" name="privacidad" type="checkbox" />
+      <label for="privacidad">
+        He leído y acepto la <a href="/privacidad">política de privacidad</a> y
+        los <a href="/privacidad">términos del servicio</a>.
+      </label>
+    </div>
+    <p class="campo-error" data-error="privacidad" role="alert" hidden></p>
+
+    <button type="submit">Crear cuenta</button>
+  </form>
+
+  <p id="mensaje" class="aviso" role="alert" hidden></p>
+
+  <div id="confirmacion" hidden>
+    <h2>Revisa tu correo</h2>
+    <p>
+      Si el email es válido, te hemos enviado un enlace para confirmar la cuenta.
+      Caduca en 24 horas.
+    </p>
+    <p><a href="/entrar">Volver a entrar</a></p>
+  </div>
+
+  <p class="enlaces"><a href="/entrar">Ya tengo cuenta</a></p>
+</Base>
+
+<script>
+  const formulario =
+    document.querySelector<HTMLFormElement>("#formulario-alta")!;
+  const mensaje = document.querySelector<HTMLParagraphElement>("#mensaje")!;
+  const confirmacion = document.querySelector<HTMLDivElement>("#confirmacion")!;
+
+  function mostrar(texto: string) {
+    mensaje.textContent = texto;
+    mensaje.hidden = false;
+  }
+
+  function marcarError(campo: string, texto: string) {
+    const parrafo = document.querySelector<HTMLParagraphElement>(
+      `[data-error="${campo}"]`,
+    );
+    if (!parrafo) return;
+    parrafo.textContent = texto;
+    parrafo.hidden = !texto;
+  }
+
+  function limpiarErrores() {
+    for (const parrafo of document.querySelectorAll<HTMLParagraphElement>(
+      "[data-error]",
+    )) {
+      parrafo.hidden = true;
+      parrafo.textContent = "";
+    }
+  }
+
+  // RF-1: si falla la validación se conservan email y nombre, pero nunca la
+  // contraseña.
+  function limpiarPasswords() {
+    for (const campo of formulario.querySelectorAll<HTMLInputElement>(
+      'input[type="password"]',
+    )) {
+      campo.value = "";
+    }
+  }
+
+  formulario.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    limpiarErrores();
+    mensaje.hidden = true;
+
+    const boton =
+      formulario.querySelector<HTMLButtonElement>("button[type='submit']")!;
+    const datos = new FormData(formulario);
+    const cuerpo = {
+      email: String(datos.get("email") ?? ""),
+      password: String(datos.get("password") ?? ""),
+      edad: datos.get("edad") === "on",
+      privacidad: datos.get("privacidad") === "on",
+    };
+
+    const errores: Record<string, string> = {};
+    if (!cuerpo.email.includes("@")) errores.email = "Escribe un email válido.";
+    if (cuerpo.password.length < 8 || cuerpo.password.length > 128) {
+      errores.password = "La contraseña debe tener entre 8 y 128 caracteres.";
+    }
+    if (!cuerpo.edad) errores.edad = "Debes confirmar que tienes al menos 14 años.";
+    if (!cuerpo.privacidad) errores.privacidad = "Debes aceptar la política de privacidad y los términos del servicio.";
+
+    if (Object.keys(errores).length > 0) {
+      const primero = Object.keys(errores)[0];
+      for (const [campo, texto] of Object.entries(errores)) marcarError(campo, texto);
+      limpiarPasswords();
+      document.getElementById(primero)?.focus();
+      document.querySelector(`[data-error="${primero}"]`)?.scrollIntoView({ block: "center" });
+      return;
+    }
+
+    boton.disabled = true;
+    try {
+      const respuesta = await fetch("/api/auth/registro", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(cuerpo),
+      });
+      const resultado = await respuesta.json().catch(() => ({}));
+
+      if (respuesta.ok) {
+        formulario.hidden = true;
+        confirmacion.hidden = false;
+        return;
+      }
+
+      if (resultado.campos) {
+        const campos = Object.entries(resultado.campos);
+        for (const [campo, texto] of campos) {
+          marcarError(campo, String(texto));
+        }
+        if (campos.length > 0) {
+          limpiarPasswords();
+          document.getElementById(campos[0][0])?.focus();
+          return;
+        }
+      }
+      mostrar(resultado.mensaje ?? "No se ha podido crear la cuenta.");
+    } catch {
+      mostrar("No hay conexión. Comprueba tu red e inténtalo de nuevo.");
+    } finally {
+      boton.disabled = false;
+    }
+  });
+</script>

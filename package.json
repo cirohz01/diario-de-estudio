@@ -1,0 +1,32 @@
+{
+  "name": "diario-de-estudio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "node --test \"tests/legacy/*.test.cjs\" \"tests/unit/*.test.js\"",
+    "test:legacy": "node --test \"tests/legacy/*.test.cjs\"",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:api": "node --test --test-force-exit \"tests/api/*.test.js\" \"tests/seguridad/*.test.js\"",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^14.4.11",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "astro": "^7.5.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "pg": "^8.23.1",
+    "supabase": "^3.6.0",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.173.1"
+  }
+}

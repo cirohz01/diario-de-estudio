@@ -1,0 +1,41 @@
+name: Comprobación diaria de salud
+
+# Keep-alive del plan gratuito (RNF-5).
+#
+# Hace una petición diaria a /api/salud para que el proyecto de Supabase no se
+# pause por inactividad (el plan Free pausa tras 7 días sin uso). Si la web o
+# la base están caídas, el workflow falla y GitHub avisa por correo.
+#
+# La monitorización cada 5 minutos con alerta por correo se hace con un
+# servicio externo gratuito (UptimeRobot) apuntando a /api/salud; se configura
+# en T10. Este workflow diario es solo el keep-alive y una comprobación extra.
+#
+# ANTES DE ACTIVARLO (T10):
+#   - Crear el secreto SALUD_URL en GitHub con la URL completa, por ejemplo:
+#       https://<dominio>/api/salud
+
+on:
+  schedule:
+    - cron: "30 3 * * *" # 03:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  salud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar /api/salud
+        env:
+          SALUD_URL: ${{ secrets.SALUD_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SALUD_URL" ]; then
+            echo "Falta el secreto SALUD_URL."
+            exit 1
+          fi
+          CODIGO="$(curl -sS -o /dev/null -w '%{http_code}' -m 15 "$SALUD_URL")"
+          echo "Código HTTP: $CODIGO"
+          test "$CODIGO" = "200"

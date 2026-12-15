@@ -1,0 +1,33 @@
+      <!-- Formulario -->
+      <section class="bloque" aria-labelledby="titulo-formulario">
+        <h2 id="titulo-formulario">Nueva sesión</h2>
+        <p id="aviso-form-deshabilitado" class="aviso-estado aviso-estado--aviso" hidden>
+          Estás sin conexión. Puedes ver tus datos, pero no guardar cambios ahora.
+        </p>
+
+        <form id="formulario-sesion" novalidate>
+          <div class="campo">
+            <label for="fecha">Fecha</label>
+            <input type="date" id="fecha" name="fecha" required aria-describedby="error-fecha" />
+            <p class="error-campo" id="error-fecha" role="alert"></p>
+          </div>
+
+          <div class="campo">
+            <label for="tema">Tema</label>
+            <input type="text" id="tema" name="tema" required aria-describedby="error-tema" placeholder="Ej.: Matemáticas" />
+            <p class="error-campo" id="error-tema" role="alert"></p>
+          </div>
+
+          <div class="campo">
+            <label for="minutos">Minutos</label>
+            <input type="number" id="minutos" name="minutos" min="1" step="any" required aria-describedby="error-minutos" placeholder="Ej.: 30" />
+            <p class="error-campo" id="error-minutos" role="alert"></p>
+          </div>
+
+          <p id="aviso-futura" class="aviso-estado aviso-estado--aviso" aria-live="polite" hidden>
+            La fecha es futura. La sesión se guardará, pero no contará en la racha ni en los totales hasta que llegue ese día.
+          </p>
+
+          <button type="submit" id="guardar-sesion" class="boton">Guardar sesión</button>
+        </form>
+      </section>

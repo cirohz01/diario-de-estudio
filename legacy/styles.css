@@ -1,0 +1,611 @@
+/* ---------------------------------------------------------------------------
+   Diario de Estudio
+   La página es una hoja de cuaderno: papel claro, línea de margen roja,
+   tinta azul y un único subrayado de rotulador en la racha actual.
+   --------------------------------------------------------------------------- */
+
+:root {
+  --escritorio: #e5e9df;
+  --papel: #fcfbf5;
+  --tinta: #22303a;
+  --tinta-suave: #5c6b74;
+  --linea: #d9e0e2;
+  --margen: rgba(178, 74, 85, 0.5);
+  --resaltado: rgba(242, 208, 107, 0.62);
+  --foco: #2e6e8e;
+  --error: #9b3b45;
+  --mapa-celda: 24px;
+  --mapa-hueco: 4px;
+  --mapa-meses-alto: 18px;
+  --dia-0: #f0f2ea;
+  --dia-0-borde: #c2ccb9;
+  --dia-1: #b2d4a6;
+  --dia-2: #7ab56d;
+  --dia-3: #478b40;
+  --dia-4: #295f31;
+  --serif: Cambria, "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 32px 16px 56px;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--tinta);
+  background: var(--escritorio);
+}
+
+/* --- La hoja --- */
+
+.hoja {
+  position: relative;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 36px 32px 40px 54px;
+  background: var(--papel);
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgba(34, 48, 58, 0.1), 0 14px 36px rgba(34, 48, 58, 0.09);
+}
+
+/* Línea roja del margen del cuaderno */
+.hoja::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 34px;
+  width: 1px;
+  background: var(--margen);
+}
+
+/* --- Cabecera --- */
+
+.cabecera {
+  margin-bottom: 26px;
+}
+
+.cabecera h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.subtitulo {
+  margin: 6px 0 0;
+  color: var(--tinta-suave);
+  font-size: 0.95rem;
+}
+
+/* --- Rachas --- */
+
+.racha {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px 0 10px;
+}
+
+.racha-dato {
+  padding-right: 18px;
+}
+
+.racha-dato--mejor {
+  border-left: 1px solid var(--linea);
+  padding-right: 0;
+  padding-left: 22px;
+}
+
+.racha-valor {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(2.9rem, 13vw, 3.9rem);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Rotulador: el único gesto llamativo de la página */
+.racha-cifra {
+  display: inline-block;
+  padding: 0 6px;
+  margin-left: -6px;
+  background: var(--resaltado);
+  border-radius: 2px;
+}
+
+.racha-cifra--vacia {
+  background: none;
+}
+
+.racha-valor--mejor {
+  color: var(--tinta-suave);
+}
+
+.racha-fuego {
+  font-size: 0.42em;
+  vertical-align: 0.55em;
+  margin-left: 4px;
+}
+
+.racha-etiqueta {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--tinta-suave);
+}
+
+/* --- Resumen de semana y mes --- */
+
+.resumen {
+  padding: 0 0 6px;
+}
+
+.resumen-fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--linea);
+}
+
+.resumen-fila:last-child {
+  border-bottom: none;
+}
+
+.resumen-etiqueta {
+  color: var(--tinta-suave);
+  font-size: 0.9rem;
+}
+
+.resumen-valor {
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* --- Objetivo semanal --- */
+
+/* Misma línea discontinua que las filas del resumen. */
+.objetivo {
+  padding: 10px 0 12px;
+  border-bottom: 1px dashed var(--linea);
+}
+
+.objetivo form label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.85rem;
+  color: var(--tinta-suave);
+}
+
+/* Una línea en escritorio; a 320 px el campo y el botón bajan sin desbordar. */
+.objetivo__controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.objetivo__controles input {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 7px 2px;
+  font: inherit;
+  color: var(--tinta);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #c7d1d5;
+  border-radius: 0;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.objetivo__controles input:focus {
+  border-bottom-color: var(--foco);
+  box-shadow: 0 6px 0 -3px rgba(46, 110, 142, 0.22);
+}
+
+.objetivo__error {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--error);
+}
+
+.objetivo__invitacion {
+  margin: 10px 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--tinta-suave);
+}
+
+.objetivo__texto {
+  margin: 10px 0 0;
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.objetivo__barra {
+  height: 10px;
+  margin-top: 8px;
+  background: var(--linea);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.objetivo__relleno {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--tinta);
+  border-radius: inherit;
+  transition: width 0.2s ease;
+}
+
+.objetivo__estado {
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+
+/* --- Mapa de calor --- */
+
+.mapa-calor {
+  min-width: 0;
+}
+
+.mapa-calor__marco {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+}
+
+/* Eje de días: fuera del scroll, siempre visible (RF-8) */
+.mapa-calor__eje {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--mapa-meses-alto);
+  font-size: 0.6rem;
+  line-height: var(--mapa-celda);
+  color: var(--tinta-suave);
+  text-align: right;
+  user-select: none;
+}
+
+.mapa-calor__eje span {
+  height: var(--mapa-celda);
+  margin-bottom: var(--mapa-hueco);
+}
+
+.mapa-calor__eje span:last-child {
+  margin-bottom: 0;
+}
+
+.mapa-calor__scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+}
+
+.mapa-calor__scroll:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.mapa-calor__ancho {
+  width: max-content;
+}
+
+.mapa-calor__meses {
+  display: flex;
+  gap: var(--mapa-hueco);
+  height: var(--mapa-meses-alto);
+  font-size: 0.6rem;
+  line-height: var(--mapa-meses-alto);
+  color: var(--tinta-suave);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.mapa-calor__meses span {
+  flex: 0 0 var(--mapa-celda);
+  width: var(--mapa-celda);
+  overflow: visible;
+}
+
+.mapa-calor__rejilla {
+  display: flex;
+  gap: var(--mapa-hueco);
+}
+
+.mapa-calor__rejilla .semana {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 var(--mapa-celda);
+  gap: var(--mapa-hueco);
+}
+
+.dia {
+  width: var(--mapa-celda);
+  height: var(--mapa-celda);
+  padding: 0;
+  background: var(--dia-0);
+  border: 1px solid var(--dia-0-borde);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: box-shadow 0.12s;
+}
+
+.dia--nivel-1 {
+  background: var(--dia-1);
+  border-color: #9cc48f;
+}
+
+.dia--nivel-2 {
+  background: var(--dia-2);
+  border-color: #66a45a;
+}
+
+.dia--nivel-3 {
+  background: var(--dia-3);
+  border-color: #387a35;
+}
+
+.dia--nivel-4 {
+  background: var(--dia-4);
+  border-color: #1f4f28;
+}
+
+/* El anillo se dibuja por dentro para que el scroll no lo recorte. */
+.dia--activo {
+  box-shadow: inset 0 0 0 2px var(--papel), inset 0 0 0 4px var(--foco);
+}
+
+.dia:focus {
+  outline: none;
+}
+
+.mapa-calor__franja {
+  margin: 12px 0 0;
+  min-height: 1.55em;
+  font-size: 0.85rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.mapa-calor__leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.72rem;
+  color: var(--tinta-suave);
+}
+
+.mapa-calor__leyenda li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mapa-calor__muestra {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  background: var(--dia-0);
+  border: 1px solid var(--dia-0-borde);
+  border-radius: 2px;
+}
+
+.mapa-calor__muestra--1 {
+  background: var(--dia-1);
+  border-color: #9cc48f;
+}
+
+.mapa-calor__muestra--2 {
+  background: var(--dia-2);
+  border-color: #66a45a;
+}
+
+.mapa-calor__muestra--3 {
+  background: var(--dia-3);
+  border-color: #387a35;
+}
+
+.mapa-calor__muestra--4 {
+  background: var(--dia-4);
+  border-color: #1f4f28;
+}
+
+.mapa-calor__vacio {
+  margin: 8px 0 0;
+  font-family: var(--serif);
+  font-size: 0.92rem;
+  font-style: italic;
+  color: var(--tinta-suave);
+}
+
+/* --- Secciones --- */
+
+.bloque {
+  padding: 22px 0 6px;
+}
+
+.bloque + .bloque {
+  border-top: 1px solid var(--linea);
+}
+
+.bloque h2 {
+  margin: 0 0 16px;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+/* --- Formulario --- */
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 18px;
+}
+
+.campo label {
+  font-size: 0.85rem;
+  color: var(--tinta-suave);
+}
+
+.campo input {
+  width: 100%;
+  padding: 7px 2px;
+  font: inherit;
+  color: var(--tinta);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #c7d1d5;
+  border-radius: 0;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.campo input:focus {
+  border-bottom-color: var(--foco);
+  box-shadow: 0 6px 0 -3px rgba(46, 110, 142, 0.22);
+}
+
+.boton {
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px 18px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--papel);
+  background: var(--tinta);
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.05s;
+}
+
+.boton:hover {
+  background: #16232c;
+}
+
+.boton:active {
+  transform: translateY(1px);
+}
+
+.boton:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 3px;
+}
+
+/* Variante del resumen: mismo botón, sin ocupar todo el ancho ni heredar el margen. */
+.boton--objetivo {
+  width: auto;
+  margin-top: 0;
+  padding: 8px 16px;
+}
+
+/* --- Lista de sesiones --- */
+
+.vacio {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--tinta-suave);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lista:empty {
+  display: none;
+}
+
+.sesion {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.sesion:last-child {
+  border-bottom: none;
+}
+
+.sesion-info {
+  min-width: 0;
+}
+
+.sesion-tema {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sesion-fecha {
+  margin: 1px 0 0;
+  font-size: 0.82rem;
+  color: var(--tinta-suave);
+}
+
+.sesion-minutos {
+  flex-shrink: 0;
+  font-family: var(--serif);
+  font-size: 0.95rem;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+
+/* --- Móvil --- */
+
+@media (max-width: 440px) {
+  body {
+    padding: 12px 8px 32px;
+  }
+
+  .hoja {
+    padding: 26px 16px 28px 34px;
+  }
+
+  .hoja::before {
+    left: 21px;
+  }
+
+  .racha-dato {
+    padding-right: 12px;
+  }
+
+  .racha-dato--mejor {
+    padding-left: 14px;
+  }
+}
+
+/* Para quien prefiere menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+  .campo input,
+  .boton,
+  .objetivo__relleno {
+    transition: none;
+  }
+}

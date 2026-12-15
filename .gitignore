@@ -1,0 +1,34 @@
+# Astro
+.astro/
+dist/
+node_modules/
+
+# Entorno: nunca se suben valores reales
+.env
+.env.*
+!.env.example
+.dev.vars
+*.dev.vars
+
+# Copias y exportaciones: datos personales
+*.age
+*.sql.age
+diario-de-estudio-export*.json
+
+# Registros
+*.log
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.vs/
+
+# Pruebas
+test-results/
+playwright-report/
+blob-report/
+
+# Wrangler
+.wrangler/

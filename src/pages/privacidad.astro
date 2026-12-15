@@ -1,0 +1,100 @@
+---
+import Base from "../layouts/Base.astro";
+import { CORREO_CONTACTO } from "../lib/contacto";
+
+export const prerender = false;
+---
+
+<Base titulo="Privacidad">
+  <h1>Aviso legal y privacidad</h1>
+  <p>
+    Esta página explica qué datos trata el Diario de Estudio, para qué y cómo
+    puedes ejercer tus derechos.
+  </p>
+
+  <h2>Responsable</h2>
+  <p>
+    Responsable del tratamiento: la persona responsable del Diario de Estudio.
+    Contacto: <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a>.
+  </p>
+
+  <h2>Qué datos se tratan</h2>
+  <ul>
+    <li>Datos de cuenta: email y contraseña (la contraseña se guarda cifrada por el proveedor de acceso).</li>
+    <li>Datos del diario: fecha, tema y minutos de cada sesión, y el objetivo semanal si lo defines.</li>
+    <li>Datos técnicos mínimos para seguridad: dirección IP y email en intentos de alta, acceso y recuperación, solo para limitar abusos.</li>
+  </ul>
+  <p>No se usan datos para publicidad ni se ceden a terceros con fines comerciales.</p>
+
+  <h2>Para qué se usan</h2>
+  <p>
+    Para prestarte el servicio: crear y proteger tu cuenta, guardar tus sesiones
+    y mostrarte tu racha, resumen y mapa de actividad. Cada persona solo puede
+    ver sus propios datos.
+  </p>
+
+  <h2>Base jurídica</h2>
+  <p>
+    La ejecución del servicio que solicitas al crear la cuenta y usar el diario
+    (relación de prestación del servicio). El tratamiento mínimo de seguridad se
+    basa en el interés legítimo de proteger el servicio frente a abusos.
+  </p>
+
+  <h2>Conservación</h2>
+  <ul>
+    <li>Los datos de cuenta y del diario se conservan mientras la cuenta exista.</li>
+    <li>Las sesiones de acceso caducan a los 30 días de inactividad.</li>
+    <li>Los registros técnicos de seguridad (IP/email de intentos) se conservan un máximo de 24 horas.</li>
+    <li>Las copias de seguridad se conservan un máximo de 90 días.</li>
+  </ul>
+
+  <h2>Cookies</h2>
+  <p>
+    El Diario de Estudio solo usa cookies esenciales para que puedas iniciar
+    sesión. No hay cookies de analítica, publicidad ni de terceros.
+  </p>
+  <ul>
+    <li>
+      <strong>Sesión:</strong> la pone el proveedor de acceso (Supabase). Es <code>HttpOnly</code> (el navegador no la deja leer al código de la página) y dura 30 días desde tu última visita.
+    </li>
+    <li>
+      <strong>Recuperación:</strong> una cookie temporal de 15 minutos que
+      confirma que has pedido cambiar la contraseña.
+    </li>
+  </ul>
+  <p>
+    Puedes borrarlas cerrando sesión o desde la configuración del navegador. Si
+    las borras o las bloqueas, no podrás iniciar sesión ni usar el diario; esta
+    página de aviso legal y privacidad seguirá visible.
+  </p>
+
+  <h2>Quién trata los datos</h2>
+  <p>
+    Para prestar el servicio se utilizan proveedores que actúan como encargados
+    del tratamiento: Supabase (base de datos y acceso), Cloudflare (alojamiento
+    y entrega de la web) y Resend (envío de correos de verificación y
+    recuperación). No se usan servicios de analítica de terceros.
+  </p>
+
+  <h2>Tus derechos</h2>
+  <p>
+    Puedes pedir acceso, rectificación, supresión, portabilidad y limitación u
+    oposición cuando corresponda. Escribe a
+    <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a> indicando tu
+    solicitud. Se atenderá en un plazo máximo de 30 días.
+  </p>
+  <p>
+    También puedes reclamar ante la autoridad de protección de datos que te
+    corresponda.
+  </p>
+  <p>
+    El procedimiento interno que seguimos para atender estas solicitudes
+    (plazo, verificación de identidad, qué se conserva y qué no) está
+    documentado en <code>docs/runbooks/derechos.md</code>.
+  </p>
+
+  <h2>Edad mínima</h2>
+  <p>El servicio está dirigido a personas de 14 años o más.</p>
+
+  <p class="enlaces"><a href="/">Volver al diario</a></p>
+</Base>

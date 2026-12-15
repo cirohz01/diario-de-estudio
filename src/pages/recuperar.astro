@@ -1,0 +1,76 @@
+---
+import Base from "../layouts/Base.astro";
+
+export const prerender = false;
+
+const caducado = Astro.url.searchParams.get("caducado") === "1";
+---
+
+<Base titulo="Recuperar contraseña">
+  <h1>Recuperar contraseña</h1>
+  <p>Escribe tu email y te enviaremos un enlace para elegir una contraseña nueva.</p>
+
+  {
+    caducado && (
+      <p class="aviso" role="alert">
+        El enlace ha caducado o ya se ha usado. Pide uno nuevo.
+      </p>
+    )
+  }
+
+  <form id="formulario-recuperar" novalidate>
+    <label for="email">Email</label>
+    <input
+      id="email"
+      name="email"
+      type="email"
+      autocomplete="email"
+      required
+      autofocus
+    />
+    <button type="submit">Enviar enlace</button>
+  </form>
+
+  <p id="mensaje" class="aviso" role="alert" hidden></p>
+
+  <p class="enlaces"><a href="/entrar">Volver a entrar</a></p>
+</Base>
+
+<script>
+  const formulario =
+    document.querySelector<HTMLFormElement>("#formulario-recuperar")!;
+  const mensaje = document.querySelector<HTMLParagraphElement>("#mensaje")!;
+
+  formulario.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const boton =
+      formulario.querySelector<HTMLButtonElement>("button[type='submit']")!;
+    const email = String(new FormData(formulario).get("email") ?? "");
+
+    if (!email.includes("@")) {
+      mensaje.textContent = "Escribe un email válido.";
+      mensaje.hidden = false;
+      formulario.querySelector<HTMLInputElement>("#email")?.focus();
+      return;
+    }
+
+    boton.disabled = true;
+    try {
+      const respuesta = await fetch("/api/auth/recuperar", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const cuerpo = await respuesta.json().catch(() => ({}));
+      mensaje.textContent =
+        cuerpo.mensaje ??
+        "Si el email está registrado, te hemos enviado un enlace.";
+    } catch {
+      mensaje.textContent =
+        "No hay conexión. Comprueba tu red e inténtalo de nuevo.";
+    } finally {
+      mensaje.hidden = false;
+      boton.disabled = false;
+    }
+  });
+</script>

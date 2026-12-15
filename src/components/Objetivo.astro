@@ -1,0 +1,30 @@
+        <div class="resumen-fila resumen-fila--objetivo">
+          <div class="resumen-objetivo-encabezado">
+            <label class="resumen-etiqueta" for="objetivo">Objetivo semanal</label>
+            <span class="resumen-valor" id="objetivo-porcentaje">Sin objetivo</span>
+          </div>
+
+          <div
+            id="objetivo-barra"
+            class="objetivo-barra"
+            role="progressbar"
+            aria-label="Progreso del objetivo semanal"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            hidden
+          >
+            <span id="objetivo-barra-relleno" class="objetivo-barra__relleno"></span>
+          </div>
+
+          <div class="resumen-objetivo-acciones">
+            <div class="resumen-campo-objetivo">
+              <input id="objetivo" name="objetivo" type="text" inputmode="numeric" autocomplete="off" placeholder="Minutos por semana" aria-describedby="error-objetivo" />
+            </div>
+            <button type="button" id="guardar-objetivo" class="boton boton--objetivo">Guardar objetivo</button>
+            <button type="button" id="quitar-objetivo" class="boton boton--objetivo boton--secundario">Quitar objetivo</button>
+          </div>
+
+          <p id="error-objetivo" class="error-campo" role="alert"></p>
+          <p id="objetivo-detalle" class="resumen-objetivo-texto" aria-live="polite">Define cuántos minutos quieres estudiar esta semana.</p>
+        </div>

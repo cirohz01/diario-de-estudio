@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diario de Estudio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="hoja">
+
+    <header class="cabecera">
+      <h1>Diario de Estudio</h1>
+      <p class="subtitulo">Apunta tus sesiones y cuida tu racha.</p>
+    </header>
+
+    <!-- Racha actual y mejor racha -->
+    <section class="racha" aria-label="Rachas">
+      <div class="racha-dato">
+        <p class="racha-valor">
+          <span id="racha-numero" class="racha-cifra">0</span>
+          <span class="racha-fuego" aria-hidden="true">🔥</span>
+        </p>
+        <p class="racha-etiqueta">Racha actual</p>
+      </div>
+
+      <div class="racha-dato racha-dato--mejor">
+        <p class="racha-valor racha-valor--mejor">
+          <span id="mejor-racha-numero">0</span>
+        </p>
+        <p class="racha-etiqueta">Mejor racha</p>
+      </div>
+    </section>
+
+    <!-- Resumen de la semana y del mes -->
+    <section class="resumen" aria-label="Resumen de estudio">
+      <div class="resumen-fila">
+        <span class="resumen-etiqueta">Esta semana</span>
+        <span class="resumen-valor"><span id="minutos-semana">0</span> min</span>
+      </div>
+
+      <!-- Objetivo semanal de minutos -->
+      <div class="objetivo">
+        <form id="formulario-objetivo" novalidate>
+          <label for="objetivo-minutos">Objetivo semanal (min)</label>
+          <div class="objetivo__controles">
+            <input
+              type="text"
+              id="objetivo-minutos"
+              name="objetivo"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="Ej.: 300"
+              aria-describedby="objetivo-error"
+            />
+            <button type="submit" class="boton boton--objetivo">Guardar</button>
+          </div>
+        </form>
+
+        <p id="objetivo-error" class="objetivo__error" role="alert" hidden></p>
+        <p id="objetivo-invitacion" class="objetivo__invitacion">
+          Fija cuántos minutos quieres estudiar cada semana.
+        </p>
+
+        <div id="objetivo-progreso" class="objetivo__progreso" hidden>
+          <p id="objetivo-texto" class="objetivo__texto"></p>
+          <div
+            id="objetivo-barra"
+            class="objetivo__barra"
+            role="progressbar"
+            aria-label="Progreso del objetivo semanal"
+            aria-valuemin="0"
+            aria-valuemax="0"
+            aria-valuenow="0"
+          >
+            <span id="objetivo-relleno" class="objetivo__relleno"></span>
+          </div>
+          <p id="objetivo-estado" class="objetivo__estado" hidden>Objetivo cumplido</p>
+        </div>
+      </div>
+
+      <div class="resumen-fila">
+        <span class="resumen-etiqueta">Este mes</span>
+        <span class="resumen-valor" id="dias-mes">0 días</span>
+      </div>
+    </section>
+
+    <!-- Mapa de calor de las últimas 52 semanas -->
+    <section class="bloque mapa-calor" aria-labelledby="mapa-titulo">
+      <h2 id="mapa-titulo">Mapa de calor</h2>
+
+      <div class="mapa-calor__marco">
+        <div class="mapa-calor__eje" aria-hidden="true">
+          <span>lun</span>
+          <span>mar</span>
+          <span>mié</span>
+          <span>jue</span>
+          <span>vie</span>
+          <span>sáb</span>
+          <span>dom</span>
+        </div>
+
+        <div
+          class="mapa-calor__scroll"
+          id="mapa-scroll"
+          role="grid"
+          tabindex="0"
+          aria-label="Mapa de calor de las últimas 52 semanas"
+          aria-rowcount="52"
+          aria-colcount="7"
+        >
+          <div class="mapa-calor__ancho" role="presentation">
+            <div
+              class="mapa-calor__meses"
+              id="mapa-meses"
+              aria-hidden="true"
+              role="presentation"
+            ></div>
+            <div
+              class="mapa-calor__rejilla"
+              id="mapa-rejilla"
+              role="presentation"
+            ></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="mapa-calor__franja" id="mapa-franja" aria-live="polite">
+        Selecciona un día para ver su fecha y minutos
+      </p>
+
+      <ul class="mapa-calor__leyenda" aria-label="Leyenda de intensidad">
+        <li>
+          <span class="mapa-calor__muestra mapa-calor__muestra--0" aria-hidden="true"></span>
+          Sin sesión
+        </li>
+        <li>
+          <span class="mapa-calor__muestra mapa-calor__muestra--1" aria-hidden="true"></span>
+          1–14 min
+        </li>
+        <li>
+          <span class="mapa-calor__muestra mapa-calor__muestra--2" aria-hidden="true"></span>
+          15–29 min
+        </li>
+        <li>
+          <span class="mapa-calor__muestra mapa-calor__muestra--3" aria-hidden="true"></span>
+          30–59 min
+        </li>
+        <li>
+          <span class="mapa-calor__muestra mapa-calor__muestra--4" aria-hidden="true"></span>
+          60+ min
+        </li>
+      </ul>
+
+      <p class="mapa-calor__vacio" id="mapa-vacio" hidden>
+        Aún no hay días de estudio. Tu mapa empezará a llenarse con la primera sesión.
+      </p>
+    </section>
+
+    <!-- Formulario para añadir una sesión -->
+    <section class="bloque">
+      <h2>Nueva sesión</h2>
+
+      <form id="formulario">
+        <div class="campo">
+          <label for="fecha">Fecha</label>
+          <input type="date" id="fecha" name="fecha" required />
+        </div>
+
+        <div class="campo">
+          <label for="tema">Tema</label>
+          <input
+            type="text"
+            id="tema"
+            name="tema"
+            placeholder="Ej.: Álgebra"
+            required
+          />
+        </div>
+
+        <div class="campo">
+          <label for="minutos">Minutos</label>
+          <input
+            type="number"
+            id="minutos"
+            name="minutos"
+            min="1"
+            step="1"
+            placeholder="Ej.: 45"
+            required
+          />
+        </div>
+
+        <button type="submit" class="boton">Guardar sesión</button>
+      </form>
+    </section>
+
+    <!-- Lista de sesiones -->
+    <section class="bloque">
+      <h2>Sesiones</h2>
+      <p id="sin-sesiones" class="vacio">Todavía no has apuntado ninguna sesión.</p>
+      <ul id="lista-sesiones" class="lista"></ul>
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

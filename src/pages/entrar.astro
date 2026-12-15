@@ -1,0 +1,162 @@
+---
+import Base from "../layouts/Base.astro";
+import { destinoInterno } from "../lib/auth/validacion";
+
+export const prerender = false;
+
+const parametros = Astro.url.searchParams;
+const error = parametros.get("error");
+const sesion = parametros.get("sesion");
+const volver = destinoInterno(parametros.get("volver"));
+const mensajeInicial =
+  error === "enlace"
+    ? "El enlace no es válido, ha caducado o ya se ha usado. Puedes pedir otro correo."
+    : sesion === "caducada"
+      ? "Tu sesión ha caducado. Vuelve a iniciar sesión."
+      : "";
+---
+
+<Base titulo="Entrar">
+  <h1>Entrar</h1>
+
+  {
+    mensajeInicial && (
+      <p class="aviso" role="alert">
+        {mensajeInicial}
+      </p>
+    )
+  }
+
+  <form id="formulario-entrar" data-volver={volver} novalidate>
+    <label for="email">Email</label>
+    <input
+      id="email"
+      name="email"
+      type="email"
+      autocomplete="email"
+      required
+      autofocus
+    />
+
+    <label for="password">Contraseña</label>
+    <input
+      id="password"
+      name="password"
+      type="password"
+      autocomplete="current-password"
+      required
+    />
+
+    <button type="submit">Entrar</button>
+  </form>
+
+  <p id="mensaje" class="aviso" role="alert" hidden></p>
+
+  <div id="aviso-verificacion" class="aviso" hidden>
+    <p id="texto-verificacion" role="status" aria-live="polite"></p>
+    <button type="button" class="secundario" id="reenviar">
+      Reenviar el correo de verificación
+    </button>
+  </div>
+
+  <p class="enlaces">
+    <a href="/recuperar">He olvidado mi contraseña</a> ·
+    <a href="/crear-cuenta">Crear una cuenta</a>
+  </p>
+  <p class="enlaces"><a href="/privacidad">Privacidad</a></p>
+</Base>
+
+<script>
+  const formulario =
+    document.querySelector<HTMLFormElement>("#formulario-entrar")!;
+  const mensaje = document.querySelector<HTMLParagraphElement>("#mensaje")!;
+  const avisoVerificacion =
+    document.querySelector<HTMLDivElement>("#aviso-verificacion")!;
+  const textoVerificacion =
+    document.querySelector<HTMLParagraphElement>("#texto-verificacion")!;
+  const botonReenviar =
+    document.querySelector<HTMLButtonElement>("#reenviar")!;
+
+  let emailPendiente = "";
+
+  function mostrar(texto: string) {
+    mensaje.textContent = texto;
+    mensaje.hidden = false;
+  }
+
+  formulario.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const boton =
+      formulario.querySelector<HTMLButtonElement>("button[type='submit']")!;
+    const datos = new FormData(formulario);
+    const email = String(datos.get("email") ?? "");
+    const password = String(datos.get("password") ?? "");
+
+    if (!email || !password) {
+      mostrar("Escribe tu email y tu contraseña.");
+      const campo = email
+        ? formulario.querySelector<HTMLInputElement>("#password")
+        : formulario.querySelector<HTMLInputElement>("#email");
+      campo?.focus();
+      return;
+    }
+
+    boton.disabled = true;
+    mensaje.hidden = true;
+    avisoVerificacion.hidden = true;
+
+    try {
+      const respuesta = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const cuerpo = await respuesta.json().catch(() => ({}));
+
+      if (respuesta.ok) {
+        window.location.assign(formulario.dataset.volver || "/");
+        return;
+      }
+
+      if (cuerpo.codigo === "email_sin_verificar") {
+        emailPendiente = cuerpo.email ?? email;
+        avisoVerificacion.hidden = false;
+        textoVerificacion.textContent =
+          "Todavía no has confirmado tu email. Revisa tu correo o pide otro enlace.";
+        return;
+      }
+
+      mostrar(cuerpo.mensaje ?? "No se ha podido entrar. Inténtalo de nuevo.");
+    } catch {
+      mostrar("No hay conexión. Comprueba tu red e inténtalo de nuevo.");
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
+  botonReenviar.addEventListener("click", async () => {
+    const campoEmail = formulario.querySelector<HTMLInputElement>("#email");
+    const email = emailPendiente || campoEmail?.value || "";
+    if (!email) {
+      mostrar("Escribe tu email para reenviar el correo.");
+      return;
+    }
+
+    botonReenviar.disabled = true;
+    try {
+      const respuesta = await fetch("/api/auth/reenviar", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const cuerpo = await respuesta.json().catch(() => ({}));
+      textoVerificacion.textContent =
+        cuerpo.mensaje ?? "Si la cuenta existe, te hemos enviado otro correo.";
+    } catch {
+      textoVerificacion.textContent =
+        "No hay conexión. Comprueba tu red e inténtalo de nuevo.";
+    } finally {
+      botonReenviar.disabled = false;
+    }
+  });
+</script>

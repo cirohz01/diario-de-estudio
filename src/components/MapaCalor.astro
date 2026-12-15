@@ -1,0 +1,37 @@
+      <!-- Mapa de calor -->
+      <section class="mapa-calor" aria-labelledby="titulo-mapa-calor">
+        <h2 id="titulo-mapa-calor">Actividad de los últimos 12 meses</h2>
+
+        <div class="mapa-calor__marco">
+          <div class="mapa-calor__eje" aria-hidden="true">
+            <span>lun</span>
+            <span></span>
+            <span>mié</span>
+            <span></span>
+            <span>vie</span>
+            <span></span>
+            <span>dom</span>
+          </div>
+
+          <div class="mapa-calor__scroll" id="mapa-scroll" tabindex="0" aria-label="Mapa de actividad, desplázate horizontalmente para ver semanas anteriores">
+            <div class="mapa-calor__ancho">
+              <div class="mapa-calor__meses" id="mapa-meses" aria-hidden="true"></div>
+              <div class="mapa-calor__rejilla" id="mapa-rejilla" role="grid" aria-label="Actividad diaria de los últimos 12 meses" aria-describedby="mapa-franja"></div>
+            </div>
+          </div>
+        </div>
+
+        <p id="mapa-franja" class="mapa-calor__franja" aria-live="polite"></p>
+
+        <ul class="mapa-calor__leyenda" aria-label="Leyenda de intensidad">
+          <li><span class="mapa-calor__muestra" aria-hidden="true"></span>0 min</li>
+          <li><span class="mapa-calor__muestra mapa-calor__muestra--1" aria-hidden="true"></span>1–14 min</li>
+          <li><span class="mapa-calor__muestra mapa-calor__muestra--2" aria-hidden="true"></span>15–29 min</li>
+          <li><span class="mapa-calor__muestra mapa-calor__muestra--3" aria-hidden="true"></span>30–59 min</li>
+          <li><span class="mapa-calor__muestra mapa-calor__muestra--4" aria-hidden="true"></span>60+ min</li>
+        </ul>
+
+        <p id="mapa-vacio" class="mapa-calor__vacio" hidden>
+          Aún no hay sesiones registradas. Cuando registres una, verás aquí tu actividad.
+        </p>
+      </section>

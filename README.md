@@ -1,0 +1,89 @@
+# Diario de Estudio
+
+Web personal para registrar sesiones de estudio y mantener la racha. Cada persona ve solo sus datos.
+
+- **Producto:** `docs/product-brief.md`
+- **Constitución:** `docs/constitution.md`
+- **Spec activa:** `specs/001-mvp-multiusuario/spec.md`
+- **Arquitectura:** `docs/adr/001-arquitectura.md`
+
+La app estática original vive en `legacy/` (`index.html`, `styles.css`, `app.js`) y se conserva como referencia.
+
+## Requisitos
+
+- Node.js 24
+- Docker (para Supabase local, a partir de T2)
+
+## Arranque
+
+```bash
+npm install
+cp .env.example .env   # rellena los valores en local
+npm run dev
+```
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo de Astro |
+| `npm run build` | Compila el sitio |
+| `npm run preview` | Sirve la compilación |
+| `npm run check` | Comprueba tipos y plantillas |
+| `npm test` | Tests del legado y unitarios |
+| `npm run test:legacy` | Tests de la lógica del legado |
+| `npm run test:unit` | Validación de auth y rutas |
+| `npm run test:api` | Esquema, RLS, límites y sesiones contra Supabase local |
+
+## Supabase local
+
+Requiere Docker Desktop y WSL 2.
+
+```bash
+npx supabase start      # arranca Postgres, Auth, API y Studio
+npx supabase db reset   # aplica migraciones y seed desde cero
+npx supabase stop       # para los contenedores
+```
+
+- Studio: <http://127.0.0.1:54323>
+- Correos de prueba (Mailpit): <http://127.0.0.1:54324>
+- Usuarios del seed: `ana@ejemplo.test` / `clave-de-ana-1` y `bruno@ejemplo.test` / `clave-de-bruno-1`.
+- Plantillas de correo: `supabase/templates/`.
+
+Tras cambiar `supabase/config.jsonc` (plantillas, caducidad), para y arranca:
+
+```bash
+npx supabase stop && npx supabase start
+```
+
+Los datos del seed son ficticios y no deben usarse en producción.
+
+## Entornos y despliegue
+
+- **Local:** `npm run dev` con Supabase local y datos del seed.
+- **Staging:** preview de Cloudflare Pages con proyecto Supabase `staging` (UE) y datos ficticios; nunca recibe una copia de producción.
+- **Producción:** Cloudflare Pages en `estudiaza.com` con proyecto Supabase `prod` (UE, Fráncfort), tras aprobación manual.
+
+El E2E puede apuntarse a staging sin arrancar servidor local:
+
+```bash
+BASE_URL=https://<staging> npm run test:e2e
+```
+
+Variables por entorno, migraciones y lista de comprobación antes de producción: [`docs/runbooks/despliegue.md`](docs/runbooks/despliegue.md). T10 sigue en curso: todavía no hay cuentas ni despliegue.
+
+## Estructura
+
+```
+src/pages/       páginas y endpoints
+src/components/  componentes Astro
+src/lib/         lógica pura, sin DOM ni red
+src/styles/      estilos
+supabase/        migraciones, plantillas de correo y datos de prueba
+legacy/          app estática antigua, como referencia
+scripts/         migración y export
+tests/           unitarios, API, seguridad, E2E y legado
+docs/runbooks/   procedimientos operativos
+```
+
+No se commitean secretos: solo existe `.env.example`, sin valores.

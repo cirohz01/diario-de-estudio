@@ -1,0 +1,14 @@
+---
+interface Props {
+  email: string;
+}
+const { email } = Astro.props;
+---
+  <header class="cabecera">
+    <h1>Diario de Estudio</h1>
+    <p class="subtitulo">Apunta tus sesiones y cuida tu racha.</p>
+    <div class="usuario-barra">
+      <p>Sesión iniciada como <strong>{email}</strong>.</p>
+      <button type="button" id="cerrar-sesion" class="boton boton--secundario boton--compacto">Cerrar sesión</button>
+    </div>
+  </header>
