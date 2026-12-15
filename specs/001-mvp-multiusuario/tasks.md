@@ -421,7 +421,7 @@
   - README con sección «Entornos y despliegue».
 - Pendiente:
   - Comprar el dominio y configurar DNS en Cloudflare (`estudiaza.com` y `auth.estudiaza.com`).
-  - Crear cuentas (con aprobación) y repositorio en GitHub; primer push.
+  - Anotar qué cuentas ya tiene el usuario antes de abrir nuevas (con aprobación); crear el repositorio en GitHub y hacer el primer push.
   - Proyectos Supabase `staging` y `prod` en Fráncfort, migraciones aplicadas, RLS verificada y `api.max_rows = 100000`.
   - Cloudflare Pages conectado, variables por entorno, preview de staging y producción con aprobación manual.
   - Resend/SMTP en Supabase Auth, SPF/DKIM/DMARC y prueba real en Gmail y Outlook.
