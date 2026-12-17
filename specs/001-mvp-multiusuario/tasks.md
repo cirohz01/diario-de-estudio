@@ -316,9 +316,9 @@
 
 - Archivos: `scripts/copia.js`, `tests/unit/copia.test.js`, `.github/workflows/backup.yml`, `.github/workflows/monitor.yml`, `docs/runbooks/copias.md`, `docs/runbooks/restauracion.md`, `docs/runbooks/pausa.md` y `docs/runbooks/despliegue.md`.
 - Comportamiento: `copia.js` vuelca esquema de `public` + datos de `public` y `auth` con la CLI de Supabase (o `pg_dump` si no está) en un único `.sql`; usa la fecha local para el nombre, se niega a escribir dentro del repositorio, cifra con `age` y `AGE_RECIPIENT` cuando están disponibles y avisa sin fallar en silencio si faltan. Tests de nombre local, argumentos, decisión de cifrado, rutas y volcado válido.
-- Workflows: `backup.yml` (03:00 UTC, `workflow_dispatch`, cifrado, R2, limpieza con `if: always()`, ping de éxito/fallo a healthchecks.io) y `monitor.yml` (03:30 UTC a `/api/salud`). Sin secretos en el YAML.
+- Workflows: `backup.yml` (03:00 UTC, `workflow_dispatch`, cifrado, R2, limpieza con `if: always()`, ping de éxito al monitor Heartbeat de UptimeRobot) y `monitor.yml` (03:30 UTC a `/api/salud`). Sin secretos en el YAML.
 - Ensayo local: copia de 102 KB en Temp, restaurada en la base nueva `restauracion_t8`; recuentos original/restaurado 2/13/1 usuarios/sesiones/objetivos, 2 `auth.users`, 7 políticas RLS; aislamiento 12 vs 1 sesiones. Base temporal y archivos borrados. Sin `age` local; se usó Docker porque no hay `psql`/`pg_dump` en PATH.
-- Pendiente para T10: crear repositorio/GitHub, R2 privado con ciclo de vida de 90 días, secretos (`SUPABASE_DB_URL`, `AGE_RECIPIENT`, R2, `HEALTHCHECKS_URL`, `SALUD_URL`), healthchecks.io (26 h), UptimeRobot (5 min), activar workflows y ensayo de restauración en staging. El workflow no se ha ejecutado.
+- Pendiente para T10: crear repositorio/GitHub, R2 privado con ciclo de vida de 90 días, secretos (`SUPABASE_DB_URL`, `AGE_RECIPIENT`, R2, `UPTIMEROBOT_HEARTBEAT_URL`, `SALUD_URL`), monitor Heartbeat de UptimeRobot (26 h), UptimeRobot (5 min), activar workflows y ensayo de restauración en staging. El workflow no se ha ejecutado.
 
 ---
 
@@ -453,7 +453,7 @@
 - Pendiente:
   - Resend/SMTP en Supabase Auth, SPF/DKIM/DMARC, plantillas de correo en español (bloqueadas en plan Free sin SMTP propio) y prueba real en Gmail y Outlook.
   - R2: bucket privado con ciclo de vida de 90 días, secretos de `backup.yml`/`monitor.yml` y workflow de copia ejecutado.
-  - Monitorización externa: healthchecks.io o alternativa (26 h) y UptimeRobot (5 min) apuntando a `/api/salud`.
+  - Monitorización externa: Heartbeat de UptimeRobot (26 h) para la copia diaria y monitor HTTP de UptimeRobot (5 min) apuntando a `/api/salud` (decisión 2026-12-17: se descartó healthchecks.io porque el usuario no pudo crear cuenta; queda pendiente crear los monitores y el secret `UPTIMEROBOT_HEARTBEAT_URL`).
   - Supabase `prod` en Fráncfort: aplicar `0001`–`0005`, RLS y `service_role` verificados, `seed.sql` NO, `api.max_rows = 100000`, `site_url`/redirecciones del dominio, SMTP y plantillas.
   - Worker de producción `diario-de-estudio`: revisar secretos `SUPABASE_*` (hoy 500 en rutas dinámicas), dominio apex/`www` y `auth.estudiaza.win`, aprobación manual de `main` y validación del ADR §10 / spec §8.
   - E2E contra staging con `BASE_URL`, ensayo de restauración en staging y comprobar la primera ejecución de `pg_cron` tras las 03:17 UTC.

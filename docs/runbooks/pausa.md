@@ -29,9 +29,9 @@ base no. Si la web no carga, revisa primero Cloudflare Workers y después Supaba
 2. **Reactívalo** con *Restore project* (puede tardar unos minutos).
 3. **Comprueba la salud**: abre `https://<dominio>/api/salud` y la propia app.
    Inicia sesión y mira que cargan las sesiones.
-4. **Comprueba la última copia** en R2 y que healthchecks.io no lleva más de
-   26 h sin ping. Si la pausa duró más de 24 h, revisa que no falte la copia
-   de algún día.
+4. **Comprueba la última copia** en R2 y que el monitor Heartbeat de
+   UptimeRobot no lleva más de 26 h sin ping. Si la pausa duró más de 24 h,
+   revisa que no falte la copia de algún día.
 5. **Avisa** a la persona responsable y anota la incidencia (fecha, duración,
    causa y si hubo pérdida de datos).
 6. **No escribas ni importes nada** hasta confirmar que la base está completa.

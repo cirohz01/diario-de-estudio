@@ -10,10 +10,13 @@ name: Copia diaria cifrada
 #       R2_ACCESS_KEY_ID      Credencial de R2 con permiso de escritura.
 #       R2_SECRET_ACCESS_KEY  Secreto de esa credencial.
 #       R2_BUCKET             Nombre del bucket.
-#       HEALTHCHECKS_URL      URL del check de healthchecks.io (dead-man's switch).
+#       UPTIMEROBOT_HEARTBEAT_URL  URL de ping del monitor Heartbeat de UptimeRobot
+#                                  (dead-man's switch; ver docs/runbooks/copias.md).
 #   - El bucket de R2 debe ser PRIVADO y con ciclo de vida de 90 días
 #     (se configura en el panel de R2 en T10; el workflow no lo toca).
-#   - healthchecks.io avisa si pasan 26 h sin ping. El plan gratuito basta.
+#   - El monitor Heartbeat de UptimeRobot (tipo Heartbeat, intervalo 1 día)
+#     avisa por correo si pasan 26 h sin ping. El plan gratuito basta.
+#     UptimeRobot se usa también para el monitor HTTP de /api/salud cada 5 min.
 #
 # El volcado es un dato personal: se cifra en el runner antes de salir y los
 # temporales se borran siempre, incluso si algo falla.
@@ -82,24 +85,19 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/esquema.sql" "$RUNNER_TEMP/datos.sql" "$RUNNER_TEMP/copia.sql" "$RUNNER_TEMP/copia.sql.age"
 
-      - name: Avisar a healthchecks.io del éxito
+      - name: Ping al monitor Heartbeat de UptimeRobot (copia subida)
         if: success()
         env:
-          HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_URL }}
+          UPTIMEROBOT_HEARTBEAT_URL: ${{ secrets.UPTIMEROBOT_HEARTBEAT_URL }}
         run: |
-          if [ -n "$HEALTHCHECKS_URL" ]; then
-            curl -fsS -m 10 --retry 3 "$HEALTHCHECKS_URL"
+          if [ -n "$UPTIMEROBOT_HEARTBEAT_URL" ]; then
+            curl -fsS -m 10 --retry 3 "$UPTIMEROBOT_HEARTBEAT_URL"
           else
-            echo "HEALTHCHECKS_URL no configurada; se omite el aviso."
+            echo "UPTIMEROBOT_HEARTBEAT_URL no configurada; se omite el ping."
           fi
 
-      - name: Avisar a healthchecks.io del fallo
+      - name: Si la copia falla, UptimeRobot avisará al faltar el ping
         if: failure()
-        env:
-          HEALTHCHECKS_URL: ${{ secrets.HEALTHCHECKS_URL }}
         run: |
-          if [ -n "$HEALTHCHECKS_URL" ]; then
-            curl -fsS -m 10 --retry 3 "${HEALTHCHECKS_URL%/}/fail" || true
-          else
-            echo "HEALTHCHECKS_URL no configurada; se omite el aviso de fallo."
-          fi
+          echo "La copia falló. No se envía ping al Heartbeat: UptimeRobot avisará por correo si pasan 26 h sin ping."
+          echo "Revisa la pestaña Actions y relanza el workflow con workflow_dispatch."

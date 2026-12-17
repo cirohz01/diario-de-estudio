@@ -17,7 +17,7 @@ comprueba y qué hacer si falla. Cubre RNF-6 (RPO y RTO ≤ 24 h).
 | Formato | Un único `AAAA-MM-DD.sql`, cifrado con `age` → `AAAA-MM-DD.sql.age`. |
 | Destino | Bucket **privado** de Cloudflare R2. |
 | Retención | **90 días** (ciclo de vida configurado en R2). |
-| Alerta | healthchecks.io avisa por correo si pasan **26 h sin ping**. |
+| Alerta | Monitor **Heartbeat** de UptimeRobot: avisa por correo si pasan **26 h sin ping**. |
 | RPO / RTO | 24 h / 24 h. |
 
 El workflow es `.github/workflows/backup.yml`. En T8 se ha escrito, pero **no
@@ -37,10 +37,25 @@ Ninguno está en el repositorio. Se crean en *Settings → Secrets and variables
 | `R2_ACCESS_KEY_ID` | Credencial de R2 con permiso de escritura. |
 | `R2_SECRET_ACCESS_KEY` | Secreto de esa credencial. |
 | `R2_BUCKET` | Nombre del bucket privado. |
-| `HEALTHCHECKS_URL` | URL del check de healthchecks.io. |
+| `UPTIMEROBOT_HEARTBEAT_URL` | URL de ping del monitor Heartbeat de UptimeRobot. |
 
 Además, en T10 hay que crear el bucket privado con ciclo de vida de 90 días en
-el panel de R2 y el check de healthchecks.io con periodo de 26 h.
+el panel de R2 y el monitor Heartbeat de UptimeRobot (ver abajo).
+
+### Crear el monitor Heartbeat (dead-man's switch)
+
+En UptimeRobot (plan gratuito), **Monitor → Add New Monitor**:
+
+- **Monitor Type:** `Heartbeat`.
+- **Interval:** 1 día (alerta pasadas **26 h** sin ping).
+- **URL de ping:** la que da UptimeRobot para el monitor; se guarda como
+  secret `UPTIMEROBOT_HEARTBEAT_URL` en GitHub (Settings → Secrets and
+  variables → Actions).
+- **Contacto de alertas:** tu correo, con las notificaciones activadas
+  (prueba el envío desde el propio panel con *Send Test Notification*).
+
+El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
+**otra cosa distinta** y se configura aparte (ver `pausa.md` y `despliegue.md`).
 
 ### Cómo funciona el workflow
 
@@ -52,9 +67,24 @@ el panel de R2 y el check de healthchecks.io con periodo de 26 h.
 4. Cifra con `age -r "$AGE_RECIPIENT"` → `AAAA-MM-DD.sql.age`.
 5. Sube el `.age` a R2 con `aws s3 cp`.
 6. Borra los temporales con `if: always()`, incluso si algo falla.
-7. Hace ping a healthchecks.io al terminar bien; si falla, ping a `/fail`.
+7. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
+   UptimeRobot al final del job. Si algo falla, no hay ping.
 
-Si el workflow no corre o falla, a las 26 h healthchecks.io manda un correo.
+Si el workflow no corre o falla, a las 26 h sin ping UptimeRobot manda un
+correo (el aviso de fallo lo da igualmente el Heartbeat al faltar el ping).
+
+### Probar el aviso del Heartbeat
+
+1. Comprueba que el correo de contacto tiene las notificaciones activas en
+   UptimeRobot (*Send Test Notification*).
+2. Fuerza un ciclo de alerta: en el monitor Heartbeat, baja temporalmente el
+   **Interval** a unos minutos (o pausa el monitor) y espera sin ping a que
+   pase el plazo; debe llegar el correo «monitor down». Después vuelve a
+   poner el intervalo en 1 día y lanza `workflow_dispatch` para reanudar los
+   pings.
+3. Alternativa sin tocar el intervalo: deja de ejecutar el workflow durante
+   26 h (no lo hagas en producción si no es imprescindible) y comprueba que
+   llega el correo.
 
 ---
 
@@ -108,8 +138,8 @@ Si has restaurado en staging, sigue `docs/runbooks/restauracion.md`.
 2. **Revisa los secretos**: que existan y que `AGE_RECIPIENT` sea una clave
    pública válida.
 3. **Relanza el workflow** con *Run workflow* (`workflow_dispatch`).
-4. **Si no hay copia nueva en 26 h**, habrá llegado el aviso de
-   healthchecks.io. Genera una copia manual desde un equipo con acceso:
+4. **Si no hay copia nueva en 26 h**, habrá llegado el aviso del monitor
+   Heartbeat de UptimeRobot. Genera una copia manual desde un equipo con acceso:
    `node scripts/copia.js` (con `AGE_RECIPIENT` definido) y súbela con
    `aws s3 cp` siguiendo los mismos nombres.
 5. **Nunca pegues el contenido del volcado ni la cadena de conexión** en un

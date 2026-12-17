@@ -5,7 +5,7 @@
 > (`ejnvrfwhtewkfijveiap`, Fráncfort) con las migraciones `0001`–`0004`
 > aplicadas, RLS y `pg_cron` verificados. `wrangler.jsonc` deja listos los dos
 > entornos de Workers (pendiente conectar Workers Builds en el panel de
-> Cloudflare). No hay `prod`, Resend, R2, healthchecks.io ni UptimeRobot
+> Cloudflare). No hay `prod`, Resend, R2 ni monitores de UptimeRobot
 > todavía. Lo que sigue es el plan completo; lo pendiente se anota en
 > `specs/001-mvp-multiusuario/tasks.md`.
 
@@ -114,8 +114,10 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
 7. **Copias y alertas**:
    - Crear bucket privado en R2 y ciclo de vida de 90 días.
    - Crear los secretos de `backup.yml` y `monitor.yml` (ver `copias.md`).
-   - Crear el check de healthchecks.io (26 h) y el monitor de UptimeRobot
-     cada 5 minutos apuntando a `/api/salud`.
+   - En UptimeRobot, crear dos monitores: el **Heartbeat** de la copia diaria
+     (intervalo 1 día, alerta pasadas 26 h, URL de ping en el secret
+     `UPTIMEROBOT_HEARTBEAT_URL`) y el **HTTP** cada 5 minutos apuntando a
+     `/api/salud`. Comprobar que llega el correo de alerta en ambos.
    - Lanzar el workflow a mano y comprobar que sube la copia del día.
 8. **Ensayo de restauración en staging** y registro trimestral
    (ver `restauracion.md`). Sin este paso, T10 no se cierra.
@@ -147,8 +149,8 @@ Settings → Variables and Secrets de cada Worker.
 ### GitHub Actions
 
 `SUPABASE_DB_URL`, `AGE_RECIPIENT`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`,
-`R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `HEALTHCHECKS_URL` y `SALUD_URL`. Ninguno
-se escribe en el YAML ni en la documentación.
+`R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `UPTIMEROBOT_HEARTBEAT_URL` y `SALUD_URL`.
+Ninguno se escribe en el YAML ni en la documentación.
 
 ### Resend / Supabase Auth
 
@@ -215,7 +217,9 @@ entorno):
       (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`)
       creados como Secret en cada Worker; nada de secretos en el repositorio.
 - [ ] Bucket R2 privado, ciclo de vida de 90 días y copia del día subida.
-- [ ] healthchecks.io y UptimeRobot creados y probados.
+- [ ] Monitor Heartbeat de UptimeRobot (copia diaria, alerta a las 26 h) y
+      monitor HTTP de UptimeRobot (`/api/salud`, 5 min) creados y probados;
+      secret `UPTIMEROBOT_HEARTBEAT_URL` configurado.
 - [ ] `/api/salud` responde 200 y una caída simulada dispara la alerta.
 - [ ] Restauración en staging completada y anotada.
 - [ ] E2E, accesibilidad y límites en verde (T9). El E2E se apunta a staging
