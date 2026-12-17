@@ -30,7 +30,7 @@
 | T9 — Seguridad, accesibilidad y E2E | Hecha el 2026-12-13 |
 | T9 — Correcciones tras la validación (tanda 2) | Hecha el 2026-12-13 |
 | T9 — Correcciones tras la 2.ª validación (vuelta extra) | Hecha el 2026-12-14 |
-| T10 — Despliegue y cierre | Pendiente |
+| T10 — Despliegue y cierre | En curso (staging verificado en `https://staging.estudiaza.win` el 2026-12-16; pendiente producción) |
 
 ## Resumen
 
@@ -445,18 +445,19 @@
 - **Config remota de staging:** aplicada con `npx supabase config push --remote=<ref> --workdir <temp>` usando un config temporal (sin modificar `supabase/config.jsonc`): `api.max_rows = 100000`; en Auth `site_url = https://staging.estudiaza.win`, `additional_redirect_urls = ["https://staging.estudiaza.win/**"]`, `email.otp_expiry = 86400`, `otp_length = 6` y `max_frequency = "1s"`. El primer intento incluyó las plantillas (`template.confirmation`/`recovery` con `content_path`): Auth lo rechazó entero con 400 `entitlement_required` («Email template modification is not available for free tier projects using the default email provider... configure a custom SMTP provider») y la API sí quedó actualizada; el segundo push sin plantillas actualizó Auth. `config diff` tras el push: 0 `update` y 7 propiedades `remote_only` que no se tocaron (`enable_confirmations`, MFA TOTP, pooler, `storage.vector`).
 - **Plantillas de correo en español:** siguen pendientes en staging; en plan Free con proveedor de correo por defecto no se pueden modificar por API. Cuando se configure SMTP propio (Resend), se podrán empujar con `config push` desde un config temporal (las plantillas están en `supabase/templates/`) o pegarlas en el dashboard.
 
+**Staging verificado en dominio propio (2026-12-16)**
+
+- **HTTPS forzado:** con *Always Use HTTPS* activo en Cloudflare (zona `estudiaza.win`), `http://staging.estudiaza.win/` → **301** `Location: https://staging.estudiaza.win/` y `http://staging.estudiaza.win/api/salud` → **301** `Location: https://staging.estudiaza.win/api/salud` (no responde 200 en claro). `https://staging.estudiaza.win/api/salud` → **200** `{"ok":true}` con HSTS, CSP `frame-ancestors 'none'`, `Cache-Control: private, no-store`, `X-Request-Id` y cabeceras de seguridad.
+- **Estado de staging:** desplegado y verificado en `https://staging.estudiaza.win` — Worker `diario-de-estudio-staging` (Cloudflare Workers con Workers Builds, rama `staging`), Supabase staging `ejnvrfwhtewkfijveiap` en Fráncfort con migraciones `0001`–`0005` (incluida `0005_permisos_service_role.sql`), config remota aplicada (`api.max_rows = 100000`, `site_url`/redirecciones de staging, `otp_expiry = 86400`, `otp_length = 6`, `max_frequency = 1s`), `seed.sql` ficticio aplicado (2 usuarios, 13 sesiones, 1 objetivo), login de Ana 200, `/api/diario` 12 sesiones / 300 min, CSRF 403 con origen ajeno, `/` → 302 `/entrar?sesion=caducada`, páginas públicas 200 y `/api/salud` 200.
+
 - Pendiente:
-  - Supabase staging: configurar SMTP de Resend y aplicar las plantillas de correo en español (bloqueadas en plan Free sin SMTP propio); MFA TOTP y ajustes no declarados se dejaron como estaban.
-  - Proyecto Supabase `prod` (y config): crear en Fráncfort, aplicar `0001`–`0005`, RLS y `service_role` verificados, `seed.sql` NO, `api.max_rows = 100000`, `site_url`/redirecciones del dominio, SMTP y plantillas.
-  - Obtener la clave anon/publishable de staging para pruebas HTTP directas si se necesitan.
-  - DNS en Cloudflare (`estudiaza.win` con apex y `www`, `staging.estudiaza.win` y `auth.estudiaza.win`) y rutas/dominios personalizados de los Workers.
-  - Cloudflare Workers (Workers Builds): revisar secretos del Worker de producción (500 en toda ruta dinámica), comprobar `/` y `/api/salud` en ambos Workers y la aprobación manual de `main`.
-  - Resend/SMTP en Supabase Auth, SPF/DKIM/DMARC y prueba real en Gmail y Outlook.
-  - Bucket R2 privado con ciclo de vida de 90 días y secretos de `backup.yml`/`monitor.yml`.
-  - healthchecks.io (26 h; pendiente: el usuario no pudo crear cuenta) y UptimeRobot (5 min) apuntando a `/api/salud`; workflow de copia ejecutado a mano.
-  - Ensayo de restauración en staging, E2E contra staging con `BASE_URL`, lista de validación del ADR §10 y de la spec §8.
-  - Comprobar la primera ejecución de `pg_cron` tras las 03:17 UTC.
-  - Revisión de coste (0 €/mes además del dominio) y sustituir el correo provisional de `src/lib/contacto.ts`.
+  - Resend/SMTP en Supabase Auth, SPF/DKIM/DMARC, plantillas de correo en español (bloqueadas en plan Free sin SMTP propio) y prueba real en Gmail y Outlook.
+  - R2: bucket privado con ciclo de vida de 90 días, secretos de `backup.yml`/`monitor.yml` y workflow de copia ejecutado.
+  - Monitorización externa: healthchecks.io o alternativa (26 h) y UptimeRobot (5 min) apuntando a `/api/salud`.
+  - Supabase `prod` en Fráncfort: aplicar `0001`–`0005`, RLS y `service_role` verificados, `seed.sql` NO, `api.max_rows = 100000`, `site_url`/redirecciones del dominio, SMTP y plantillas.
+  - Worker de producción `diario-de-estudio`: revisar secretos `SUPABASE_*` (hoy 500 en rutas dinámicas), dominio apex/`www` y `auth.estudiaza.win`, aprobación manual de `main` y validación del ADR §10 / spec §8.
+  - E2E contra staging con `BASE_URL`, ensayo de restauración en staging y comprobar la primera ejecución de `pg_cron` tras las 03:17 UTC.
+  - Export manual mensual (procedimiento y recordatorio), revisión de coste (0 €/mes además del dominio) y sustituir el correo provisional de `src/lib/contacto.ts`.
 
 ---
 
