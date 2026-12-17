@@ -339,6 +339,28 @@ test("el usuario no puede usar la tabla interna de límites", async () => {
   });
 });
 
+test("service_role tiene permisos sobre todas las tablas de public", async () => {
+  await enTransaccion(cliente, async () => {
+    const { rows } = await cliente.query(
+      `select
+         has_schema_privilege('service_role', 'public', 'USAGE') as uso_esquema,
+         bool_and(has_table_privilege('service_role', 'public.' || t, 'SELECT')) as lee,
+         bool_and(has_table_privilege('service_role', 'public.' || t, 'INSERT')) as inserta,
+         bool_and(has_table_privilege('service_role', 'public.' || t, 'UPDATE')) as actualiza,
+         bool_and(has_table_privilege('service_role', 'public.' || t, 'DELETE')) as borra
+       from unnest(array[
+         'usuarios', 'sesiones_estudio', 'objetivos', 'limites', 'recuperaciones'
+       ]) as t`,
+    );
+
+    assert.equal(rows[0].uso_esquema, true);
+    assert.equal(rows[0].lee, true);
+    assert.equal(rows[0].inserta, true);
+    assert.equal(rows[0].actualiza, true);
+    assert.equal(rows[0].borra, true);
+  });
+});
+
 test("recuperaciones es interna: el usuario no la lee ni la escribe", async () => {
   await enTransaccion(cliente, async () => {
     await comoUsuario(cliente, ANA);
