@@ -30,7 +30,7 @@
 | T9 — Seguridad, accesibilidad y E2E | Hecha el 2026-12-13 |
 | T9 — Correcciones tras la validación (tanda 2) | Hecha el 2026-12-13 |
 | T9 — Correcciones tras la 2.ª validación (vuelta extra) | Hecha el 2026-12-14 |
-| T10 — Despliegue y cierre | En curso (staging verificado en `https://staging.estudiaza.win` el 2026-12-16; pendiente producción) |
+| T10 — Despliegue y cierre | En curso (staging con correo real verificado y cuenta de prueba borrada el 2026-12-19; pendiente producción) |
 
 ## Resumen
 
@@ -457,14 +457,21 @@
 - **Ajustes Auth intactos tras el push** (`config diff --remote`): `site_url = https://staging.estudiaza.win`, `additional_redirect_urls = ["https://staging.estudiaza.win/**"]`, `max_rows = 100000`, `otp_expiry = 86400`, `otp_length = 6`, `max_frequency = 1s` y MFA TOTP remoto sin cambios; no quedan diferencias en las plantillas.
 - **Prueba de recuperación:** `GET /api/salud` → 200 `{"ok":true}`, `/entrar` → 200 y `POST /api/auth/recuperar` con `ana@ejemplo.test`, `Origin: https://staging.estudiaza.win` → **200** `{"ok":true,"mensaje":"Si el email está registrado, te hemos enviado un enlace para elegir una contraseña nueva."}` (sin error de configuración; el buzón ficticio puede rebotar en Resend). Contadores `recuperar%` y `login%` de `public.limites` en staging borrados (0 restantes).
 
+**Correo real, R2/age y limpieza de staging (2026-12-19)**
+
+- **Prueba real de correo en staging:** el usuario creó una cuenta con su correo real en `https://staging.estudiaza.win`, recibió el correo de verificación en español, verificó, entró, creó una sesión de prueba y probó `/recuperar`. Los flujos reales de verificación y recuperación funcionaron con SMTP de Resend y plantillas en español.
+- **Limpieza de la cuenta de prueba:** se localizó exactamente 1 usuario no seed en staging (`183b3073-5d96-4cb6-be40-88fc98d2d9dc`, sin sesiones ni objetivos). En una transacción se borraron sus filas de `sesiones_estudio` y `objetivos`, se purgaron `recuperaciones` y los contadores de `public.limites`, y después se borró `auth.users` (con `on delete cascade` hacia `public.usuarios`, verificado en la definición de la FK). Recuento final verificado: 2 usuarios (`ana@ejemplo.test` y `bruno@ejemplo.test`), 13 sesiones (12 de Ana + 1 de Bruno), 1 objetivo (300 min), 2 `auth.users`/2 `auth.identities`, 0 `recuperaciones` y 0 `limites`. Ana y Bruno intactos.
+- **R2 y `age`:** el usuario creó el bucket privado de R2 y el par de claves `age` (la clave privada no se guarda en el repositorio).
+- **Monitorización:** el usuario indica que ha creado los monitores de UptimeRobot (Heartbeat de 26 h y HTTP cada 5 min a `/api/salud`); pendiente comprobar que están activos y que `UPTIMEROBOT_HEARTBEAT_URL` coincide con el secret de GitHub.
+- **Verificación (2026-12-19):** `GET https://staging.estudiaza.win/api/salud` → 200 `{"ok":true}`, login de Ana → 200 con el seed, `npm test` 238/238 y `npx astro check` 0 errores. Contadores de login generados en la comprobación borrados (`limites` = 0).
+
 - Pendiente:
-  - SPF/DKIM/DMARC y prueba real de correo en Gmail y Outlook con un buzón propio del usuario.
-  - R2: bucket privado con ciclo de vida de 90 días, secretos de `backup.yml`/`monitor.yml` y workflow de copia ejecutado.
-  - Monitorización externa: Heartbeat de UptimeRobot (26 h) para la copia diaria y monitor HTTP de UptimeRobot (5 min) apuntando a `/api/salud` (decisión 2026-12-17: se descartó healthchecks.io porque el usuario no pudo crear cuenta; queda pendiente crear los monitores y el secret `UPTIMEROBOT_HEARTBEAT_URL`).
+  - GitHub Secrets (`SUPABASE_DB_URL`, `AGE_RECIPIENT`, credenciales R2, `UPTIMEROBOT_HEARTBEAT_URL` y `SALUD_URL`), primera ejecución de `backup.yml` y `monitor.yml`, y comprobar el objeto `.sql.age` en R2.
+  - Ensayo de restauración en staging desde la copia más reciente.
+  - Comprobar los monitores de UptimeRobot (Heartbeat 26 h y HTTP cada 5 min contra `/api/salud`) y el secret asociado.
   - Supabase `prod` en Fráncfort: aplicar `0001`–`0005`, RLS y `service_role` verificados, `seed.sql` NO, `api.max_rows = 100000`, `site_url`/redirecciones del dominio, SMTP y plantillas.
   - Worker de producción `diario-de-estudio`: revisar secretos `SUPABASE_*` (hoy 500 en rutas dinámicas), dominio apex/`www` y `auth.estudiaza.win`, aprobación manual de `main` y validación del ADR §10 / spec §8.
-  - E2E contra staging con `BASE_URL`, ensayo de restauración en staging y comprobar la primera ejecución de `pg_cron` tras las 03:17 UTC.
-  - Export manual mensual (procedimiento y recordatorio), revisión de coste (0 €/mes además del dominio) y sustituir el correo provisional de `src/lib/contacto.ts`.
+  - E2E contra staging con `BASE_URL`, export manual mensual (procedimiento y recordatorio), revisión de coste (0 €/mes además del dominio) y sustituir el correo provisional de `src/lib/contacto.ts`.
 
 ---
 
