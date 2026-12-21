@@ -44,7 +44,7 @@ jobs:
 
       - name: Instalar la CLI de Supabase
         run: sudo npm install --global supabase
-              - name: Verificar conexión PostgreSQL
+      - name: Verificar conexión PostgreSQL
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
