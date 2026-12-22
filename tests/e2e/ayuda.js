@@ -7,6 +7,9 @@ import { expect } from "@playwright/test";
 import { conectar } from "../ayuda/base-datos.js";
 
 export const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:4321";
+// Modo remoto: BASE_URL apunta a un servidor desplegado (staging). No se toca
+// la base local ni Mailpit; los tests de escritura solo corren en local.
+export const ES_REMOTO = Boolean(process.env.BASE_URL);
 export const URL_MAILPIT =
   process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
@@ -148,7 +151,11 @@ export async function limpiarLimitesLogin() {
 }
 
 export async function entrar(page, email, password) {
-  await limpiarLimitesLogin();
+  // En remoto no se conecta a la base local: el límite de login de staging
+  // (5/15 min por email e IP) se respeta espaciando los inicios de sesión.
+  if (!ES_REMOTO) {
+    await limpiarLimitesLogin();
+  }
   await page.goto("/entrar");
   await page.fill("#email", email);
   await page.fill("#password", password);

@@ -27,11 +27,23 @@ npm run dev
 npm run test:e2e
 ```
 
-Contra staging (o cualquier servidor ya desplegado) se define `BASE_URL`; en ese
-caso Playwright no arranca nada:
+Eso vale para el humo de solo lectura (`E2E_REMOTO=1`), porque el resto de
+tests escribe en la base y usa Mailpit. Con `BASE_URL` definido se considera
+modo remoto: Playwright no arranca nada, no ejecuta `globalSetup`/`globalTeardown`
+y `entrar()` no limpia los límites en PostgreSQL local. Además, los tests de
+escritura se saltan.
+
+### Humo remoto (solo lectura)
 
 ```bash
-BASE_URL=https://staging.ejemplo.test npm run test:e2e
+BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js
 ```
+
+`remoto.spec.js` no crea sesiones ni cuentas y hace como máximo 2 inicios de
+sesión (límite de staging: 5/15 min por email e IP): comprueba el diario de
+Ana con objetivo y barra, el aislamiento con Bruno, el mapa por teclado, axe
+en `/`, «Este mes» y responsive a 375 y 320 px. Los flujos de correo con enlace
+(alta y recuperación) solo se automatizan en local con Mailpit; en staging se
+probaron manualmente con un buzón real.
 
 Artefactos: `test-results/` (traza e imagen solo si falla). No se versionan.

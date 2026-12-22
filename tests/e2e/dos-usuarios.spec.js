@@ -13,11 +13,17 @@ import {
   borrarSesionesPorTema,
   crearSesion,
   entrar,
+  ES_REMOTO,
   hoyLocal,
   temaUnico,
 } from "./ayuda.js";
 
 const tema = temaUnico("aislamiento");
+
+test.skip(
+  ES_REMOTO,
+  "Escribe en la base: solo en local. En remoto, usar tests/e2e/remoto.spec.js.",
+);
 
 // Fecha local de hace N días, sin pasar por UTC.
 function fechaHaceDias(dias) {

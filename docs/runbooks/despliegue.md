@@ -131,8 +131,9 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
    - Lanzar el workflow a mano y comprobar que sube la copia del día.
 8. **Ensayo de restauración en staging** y registro trimestral
    (ver `restauracion.md`). Sin este paso, T10 no se cierra.
-9. **Pruebas finales**: E2E de T9 en staging, accesibilidad, límites y
-   `/api/salud` caído → alerta.
+9. **Pruebas finales**: E2E de T9 en local y humo de solo lectura en staging
+   (`tests/e2e/remoto.spec.js`), accesibilidad, límites y `/api/salud` caído →
+   alerta.
 10. **Paso a producción** con la lista de comprobación.
 
 ---
@@ -215,6 +216,34 @@ entorno):
 
 ---
 
+## E2E local y remoto
+
+- **Local (suite completa):** `npm run test:e2e` con Supabase local arrancado y
+  la base con el seed. Incluye alta, verificación y recuperación con Mailpit
+  (`http://127.0.0.1:54324`), aislamiento de dos usuarios, accesibilidad y
+  responsive. Playwright arranca `astro dev` si no hay nada en el 4321 y lo para
+  al terminar; `globalSetup`/`globalTeardown` limpian los límites y los datos
+  de prueba de la base local.
+- **Staging (humo de solo lectura):**
+
+  ```bash
+  BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js
+  ```
+
+  Con `BASE_URL` definido no se arranca servidor ni se ejecutan los global
+  setup/teardown, y `entrar()` no conecta a PostgreSQL local. `remoto.spec.js`
+  no crea sesiones ni cuentas: comprueba login de Ana y Bruno (2 logins, dentro
+  del límite de 5/15 min por email e IP), diario y objetivo con barra,
+  aislamiento entre usuarios, mapa por teclado, axe, «Este mes» y responsive a
+  375/320 px. Los flujos con enlace por correo (alta y recuperación) **solo** se
+  automatizan en local con Mailpit; en staging se probaron manualmente con un
+  buzón real.
+- **Límites de staging:** no se limpian los contadores `public.limites` de
+  staging desde el test (requeriría SQL remoto); si una ejecución diera 429 por
+  el límite de login, esperar 15 min y no repetir el login en bucle.
+
+---
+
 ## Lista de comprobación antes de producción
 
 - [ ] Staging y prod en la UE, con RLS verificada en ambos.
@@ -233,9 +262,12 @@ entorno):
       secret `UPTIMEROBOT_HEARTBEAT_URL` configurado.
 - [ ] `/api/salud` responde 200 y una caída simulada dispara la alerta.
 - [ ] Restauración en staging completada y anotada.
-- [ ] E2E, accesibilidad y límites en verde (T9). El E2E se apunta a staging
-      con `BASE_URL=https://staging.estudiaza.win npm run test:e2e` (no arranca
-      servidor).
+- [ ] E2E, accesibilidad y límites en verde (T9): en local `npm run test:e2e`;
+      en staging, humo de solo lectura con
+      `BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js`
+      (no arranca servidor ni toca la base local; los flujos de correo con
+      enlace solo se automatizan en local con Mailpit y en staging se probaron
+      a mano con un buzón real).
 - [ ] SPF, DKIM y DMARC correctos; correos probados en Gmail y Outlook.
 - [ ] Export manual mensual recordado y primer registro anotado.
 - [ ] Aprobación manual para el despliegue de producción.

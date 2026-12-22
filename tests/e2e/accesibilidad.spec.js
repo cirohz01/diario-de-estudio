@@ -5,7 +5,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { ANA_EMAIL, ANA_PASSWORD, entrar } from "./ayuda.js";
+import { ANA_EMAIL, ANA_PASSWORD, entrar, ES_REMOTO } from "./ayuda.js";
+
+test.skip(
+  ES_REMOTO,
+  "Solo en local. En remoto, usar tests/e2e/remoto.spec.js.",
+);
 
 async function analizar(page, ruta) {
   const resultado = await new AxeBuilder({ page }).analyze();

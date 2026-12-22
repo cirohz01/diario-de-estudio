@@ -8,8 +8,14 @@ import {
   ANA_EMAIL,
   ANA_PASSWORD,
   entrar,
+  ES_REMOTO,
   hoyLocal,
 } from "./ayuda.js";
+
+test.skip(
+  ES_REMOTO,
+  "Solo en local. En remoto, usar tests/e2e/remoto.spec.js.",
+);
 
 async function sinDesborde(page) {
   return page.evaluate(() => ({

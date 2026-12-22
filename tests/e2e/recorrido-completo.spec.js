@@ -12,6 +12,7 @@ import {
   correoUnico,
   crearSesion,
   entrar,
+  ES_REMOTO,
   esperarCorreo,
   hoyLocal,
   temaUnico,
@@ -21,6 +22,11 @@ const email = correoUnico();
 const passwordInicial = "clave-inicial-1";
 const passwordNueva = "clave-nueva-2";
 const tema = temaUnico("recorrido");
+
+test.skip(
+  ES_REMOTO,
+  "Escribe y usa Mailpit: solo en local. En remoto, usar tests/e2e/remoto.spec.js.",
+);
 
 test.describe("Recorrido completo de una cuenta nueva", () => {
   test.afterAll(async () => {

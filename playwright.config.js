@@ -17,6 +17,11 @@ if (process.platform === "win32") {
 
 const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:4321";
 
+// Modo remoto: BASE_URL apunta a un entorno ya desplegado (staging). Entonces
+// no se arranca `astro dev` ni se tocan los globalSetup/globalTeardown, que
+// conectan a la base local para limpiar límites y datos de prueba.
+export const esRemoto = Boolean(process.env.BASE_URL);
+
 export default defineConfig({
   testDir: "tests/e2e",
   // Los tests comparten la base de datos local: un solo worker y sin paralelismo.
@@ -26,8 +31,8 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [["list"]],
-  globalSetup: "./tests/e2e/global-setup.js",
-  globalTeardown: "./tests/e2e/global-teardown.js",
+  globalSetup: esRemoto ? undefined : "./tests/e2e/global-setup.js",
+  globalTeardown: esRemoto ? undefined : "./tests/e2e/global-teardown.js",
   use: {
     baseURL: BASE_URL,
     trace: "retain-on-failure",
@@ -37,7 +42,7 @@ export default defineConfig({
   },
   // Si BASE_URL apunta a un servidor ya desplegado (staging), no se arranca
   // nada. En local se intenta reutilizar el 4321 o se arranca `astro dev`.
-  webServer: process.env.BASE_URL
+  webServer: esRemoto
     ? undefined
     : {
         // El binario se lanza con `node` (no `npm`/`npx`) para que Playwright
