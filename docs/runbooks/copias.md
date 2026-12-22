@@ -59,15 +59,22 @@ El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
 
 ### Cómo funciona el workflow
 
-1. Instala `age` y el cliente de PostgreSQL en el runner.
-2. Vuelca el esquema y los datos con `supabase db dump` (dos archivos) y los
+1. Comprueba el formato de `SUPABASE_DB_URL` con Node (`new URL`) y muestra
+   solo protocolo, usuario, host, puerto, base de datos y si hay contraseña y
+   su longitud (nunca el valor). Falla si la URL no se puede parsear, si el
+   protocolo no es `postgresql:`/`postgres:`, si el host no es de Supabase o
+   si el usuario del pooler no es `postgres.<ref>`.
+2. Instala `age` y el cliente de PostgreSQL en el runner.
+3. Prueba la conexión con `psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -tAc "SELECT 1;"`
+   (si la autenticación falla, el job para aquí con el error claro).
+4. Vuelca el esquema y los datos con `supabase db dump` (dos archivos) y los
    junta en `copia.sql`.
-3. Comprueba que el archivo no está vacío y que contiene `CREATE TABLE` y
+5. Comprueba que el archivo no está vacío y que contiene `CREATE TABLE` y
    `COPY`.
-4. Cifra con `age -r "$AGE_RECIPIENT"` → `AAAA-MM-DD.sql.age`.
-5. Sube el `.age` a R2 con `aws s3 cp`.
-6. Borra los temporales con `if: always()`, incluso si algo falla.
-7. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
+6. Cifra con `age -r "$AGE_RECIPIENT"` → `AAAA-MM-DD.sql.age`.
+7. Sube el `.age` a R2 con `aws s3 cp`.
+8. Borra los temporales con `if: always()`, incluso si algo falla.
+9. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
    UptimeRobot al final del job. Si algo falla, no hay ping.
 
 Si el workflow no corre o falla, a las 26 h sin ping UptimeRobot manda un
@@ -144,6 +151,40 @@ Si has restaurado en staging, sigue `docs/runbooks/restauracion.md`.
    `aws s3 cp` siguiendo los mismos nombres.
 5. **Nunca pegues el contenido del volcado ni la cadena de conexión** en un
    issue, chat o correo. Basta con el mensaje de error y la hora.
+
+### Si falla la autenticación del volcado
+
+Síntoma típico:
+
+```
+pg_dump: error: connection to server at "aws-0-….pooler.supabase.com" (…), port 5432 failed: FATAL:  password authentication failed for user "postgres"
+```
+
+- **El mensaje nombra `user "postgres"` aunque la URL sea correcta.** Supabase
+  (Supavisor) lo llama así internamente aunque el usuario de la cadena sea
+  `postgres.<ref-del-proyecto>`. Si el usuario no llevara el `<ref>`, el error
+  sería otro: `no tenant identifier provided`. Es decir, el mensaje indica que
+  la contraseña recibida no coincide con la de la base, no que falte el ref.
+- **Lanza una ejecución manual después de cambiar el secret.** Las ejecuciones
+  ya programadas no usan el valor nuevo. Ve a *Actions → Copia diaria cifrada →
+  Run workflow* y comprueba en la ejecución nueva que el evento es
+  `workflow_dispatch`, no una ejecución programada antigua.
+- **Usa la cadena del Session pooler**: `postgresql://postgres.<ref>:<contraseña>@aws-0-<región>.pooler.supabase.com:5432/postgres`.
+  El puerto **5432** es el Session pooler (válido para `pg_dump`); el 6543 es
+  el de modo transacción y no sirve para volcar.
+- **Caracteres especiales en la contraseña:** si tiene `@ : / ? # [ ] % &` o
+  espacios, hay que **percent-encodearlos** (`@` → `%40`, `#` → `%23`, etc.) o,
+  más simple, resetear la contraseña en Supabase usando **solo letras y
+  números**. Un `/` o un `#` sin codificar rompe la URL; un salto de línea o un
+  espacio al copiar también.
+- **Mira el paso «Comprobar la URL de conexión (sin mostrar secretos)»**: antes
+  de volcar, el workflow imprime protocolo, usuario, host, puerto y base de
+  datos, y si hay contraseña y cuántos caracteres tiene (nunca el valor). Ahí
+  se ve si la URL llegó bien formada (usuario `postgres.<ref>`, host
+  `…pooler.supabase.com`, puerto 5432). Si el paso falla, su mensaje dice qué
+  parte está mal.
+- Tras corregir el secret, vuelve a lanzar *Run workflow* y comprueba que la
+  copia aparece en R2.
 
 ---
 

@@ -18,6 +18,18 @@ name: Copia diaria cifrada
 #     avisa por correo si pasan 26 h sin ping. El plan gratuito basta.
 #     UptimeRobot se usa también para el monitor HTTP de /api/salud cada 5 min.
 #
+# TRAS CAMBIAR UN SECRET (p. ej. SUPABASE_DB_URL):
+#   - Las ejecuciones ya programadas no usan el valor nuevo. Lanza una
+#     ejecución manual (Actions → Copia diaria cifrada → Run workflow) y
+#     comprueba que la ejecución nueva es de evento `workflow_dispatch`, no la
+#     programada antigua.
+#   - SUPABASE_DB_URL debe ser la cadena del Session pooler
+#     (`postgresql://postgres.<ref>:<contraseña>@<host>.pooler.supabase.com:5432/postgres`).
+#     Si la contraseña lleva caracteres especiales (`@ : / ? # [ ] % &` o un
+#     espacio), hay que percent-encodearlos (o usar solo letras y números).
+#   - El paso «Comprobar la URL de conexión» valida el formato y muestra
+#     usuario, host y puerto (nunca la contraseña) antes de volcar.
+#
 # El volcado es un dato personal: se cifra en el runner antes de salir y los
 # temporales se borran siempre, incluso si algo falla.
 
@@ -35,7 +47,84 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Descargar el repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+
+      - name: Comprobar la URL de conexión (sin mostrar secretos)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          const raw = process.env.SUPABASE_DB_URL ?? "";
+          const fallar = (mensaje) => {
+            console.error(`SUPABASE_DB_URL no válida: ${mensaje}`);
+            process.exit(1);
+          };
+
+          if (raw.length === 0) {
+            fallar("el secreto SUPABASE_DB_URL está vacío o no existe en el repositorio.");
+          }
+
+          // Se revisa el texto tal cual antes de new URL: new URL() elimina
+          // tabuladores y saltos de línea y codifica los espacios.
+          const sospechoso = raw.match(/[\s\u0000-\u001f\u007f]/);
+          if (sospechoso) {
+            fallar(`contiene un espacio o carácter de control en la posición ${sospechoso.index} (¿se copió con salto de línea o espacios?).`);
+          }
+
+          let url;
+          try {
+            url = new URL(raw);
+          } catch (error) {
+            fallar(`no se puede parsear con new URL (${error.message}). Revisa que empiece por postgresql:// y no lleve comillas.`);
+          }
+
+          if (url.protocol !== "postgresql:" && url.protocol !== "postgres:") {
+            fallar(`el protocolo es "${url.protocol}" y debe ser "postgresql:" o "postgres:".`);
+          }
+
+          const usuario = url.username;
+          const host = url.hostname;
+          const puerto = url.port;
+          const baseDeDatos = url.pathname;
+
+          if (usuario.length === 0) fallar("no tiene usuario.");
+          if (host.length === 0) fallar("no tiene host.");
+
+          const esPooler = host.endsWith(".pooler.supabase.com");
+          const esDirecto = host.endsWith(".supabase.co");
+          if (!esPooler && !esDirecto) {
+            fallar(`el host "${host}" no termina en ".pooler.supabase.com" ni en ".supabase.co".`);
+          }
+          if (esPooler) {
+            if (!usuario.startsWith("postgres.") || usuario.length === "postgres.".length) {
+              fallar(`en el pooler el usuario debe ser "postgres.<ref-del-proyecto>" y es "${usuario}".`);
+            }
+            if (puerto === "6543") {
+              fallar("el puerto 6543 es el pooler en modo transacción y pg_dump necesita el Session pooler (puerto 5432).");
+            }
+          }
+
+          if (url.password.length === 0) fallar("no tiene contraseña.");
+
+          let contrasena;
+          try {
+            contrasena = decodeURIComponent(url.password);
+          } catch {
+            fallar("la contraseña tiene un percent-encoding inválido (algún % sin dos dígitos hexadecimales).");
+          }
+          if (/[\s\u0000-\u001f\u007f]/.test(contrasena)) {
+            fallar("la contraseña contiene espacios o caracteres de control; percent-encódearlos o usa una contraseña solo de letras y números.");
+          }
+
+          console.log("SUPABASE_DB_URL: formato correcto");
+          console.log(`  protocolo: ${url.protocol}`);
+          console.log(`  usuario: ${usuario}`);
+          console.log(`  host: ${host}`);
+          console.log(`  puerto: ${puerto || "(por defecto)"}`);
+          console.log(`  base de datos: ${baseDeDatos}`);
+          console.log(`  contraseña: presente (${contrasena.length} caracteres; valor oculto)`);
+          console.log("Si el volcado falla con «password authentication failed», la contraseña recibida no coincide con la de la base: resetea la contraseña en Supabase, copia la cadena del Session pooler y actualiza el secret.");
+          NODE
 
       - name: Instalar age y el cliente de PostgreSQL
         run: |
@@ -44,10 +133,15 @@ jobs:
 
       - name: Instalar la CLI de Supabase
         run: sudo npm install --global supabase
+
+      - name: Probar la conexión a la base con psql
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
           set -euo pipefail
           test -n "$SUPABASE_DB_URL"
           psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -tAc "SELECT 1;"
-      
+
       - name: Crear el volcado (esquema + datos, con auth)
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
