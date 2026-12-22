@@ -132,7 +132,12 @@ jobs:
           sudo apt-get install -y age postgresql-client
 
       - name: Instalar la CLI de Supabase
-        run: sudo npm install --global supabase
+        uses: supabase/setup-cli@v3
+        with:
+          version: "^3.6"
+
+      - name: Comprobar la CLI de Supabase
+        run: supabase --version
 
       - name: Probar la conexión a la base con psql
         env:

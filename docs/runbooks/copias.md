@@ -65,17 +65,20 @@ El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
    protocolo no es `postgresql:`/`postgres:`, si el host no es de Supabase o
    si el usuario del pooler no es `postgres.<ref>`.
 2. Instala `age` y el cliente de PostgreSQL en el runner.
-3. Prueba la conexión con `psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -tAc "SELECT 1;"`
+3. Instala la CLI de Supabase con la acción oficial
+   `supabase/setup-cli@v3` y versión `^3.6` (CLI 3.x: `db dump --db-url`
+   funciona; en v4 ese flag cambia) y comprueba `supabase --version`.
+4. Prueba la conexión con `psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -tAc "SELECT 1;"`
    (si la autenticación falla, el job para aquí con el error claro).
-4. Vuelca el esquema y los datos con `supabase db dump` (dos archivos) y los
+5. Vuelca el esquema y los datos con `supabase db dump` (dos archivos) y los
    junta en `copia.sql`.
-5. Comprueba que el archivo no está vacío y que contiene `CREATE TABLE` y
+6. Comprueba que el archivo no está vacío y que contiene `CREATE TABLE` y
    `COPY`.
-6. Cifra con `age -r "$AGE_RECIPIENT"` → `AAAA-MM-DD.sql.age`.
-7. Sube el `.age` a R2 con `aws s3 cp`.
-8. Borra los temporales con `if: always()`, incluso si algo falla.
-9. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
-   UptimeRobot al final del job. Si algo falla, no hay ping.
+7. Cifra con `age -r "$AGE_RECIPIENT"` → `AAAA-MM-DD.sql.age`.
+8. Sube el `.age` a R2 con `aws s3 cp`.
+9. Borra los temporales con `if: always()`, incluso si algo falla.
+10. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
+    UptimeRobot al final del job. Si algo falla, no hay ping.
 
 Si el workflow no corre o falla, a las 26 h sin ping UptimeRobot manda un
 correo (el aviso de fallo lo da igualmente el Heartbeat al faltar el ping).
