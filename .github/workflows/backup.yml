@@ -205,8 +205,26 @@ jobs:
           const fallar = (mensaje) => {
             console.error(`Configuración de R2 no válida: ${mensaje}`);
             console.error("Revisa los secretos R2_* en GitHub (Settings > Secrets and variables > Actions).");
-            console.error("R2_ENDPOINT debe ser exactamente https://<account_id>.r2.cloudflarestorage.com (32 hex, sin barra final ni ruta), tomado de Cloudflare > R2 > Overview > S3 API. R2_BUCKET es solo el nombre del bucket.");
+            console.error("R2_ENDPOINT debe ser exactamente https://<account_id>.r2.cloudflarestorage.com (32 hex, sin barra final ni ruta), tomado de Cloudflare > R2 > Overview > S3 API. R2_BUCKET es solo el nombre del bucket (minúsculas, números, punto y guion; 3 a 63 caracteres).");
+            console.error("R2_ACCESS_KEY_ID y R2_SECRET_ACCESS_KEY deben ser el token de API de R2 en hexadecimal (32 y 64 caracteres), copiado sin espacios ni saltos de línea.");
             process.exit(1);
+          };
+
+          // Comprueba espacios/controles y formato hex; muestra solo la longitud.
+          const comprobarCredencial = (nombre, valor) => {
+            if (valor.length === 0) {
+              fallar(`el secreto ${nombre} está vacío o no existe en el repositorio.`);
+            }
+            const espacio = valor.match(/[\s\u0000-\u001f\u007f]/);
+            if (espacio) {
+              fallar(`${nombre} contiene espacios o saltos de línea (posición ${espacio.index}, longitud ${valor.length}); vuelve a copiarlo del panel de R2 sin espacios.`);
+            }
+            if (!/^[0-9a-f]+$/i.test(valor)) {
+              fallar(`${nombre} no es hexadecimal puro (longitud ${valor.length}; solo se admiten 0-9 y a-f). Vuelve a copiarlo del panel de R2 o crea un token nuevo.`);
+            }
+            if (valor.length !== 32 && valor.length !== 64) {
+              fallar(`${nombre} tiene longitud ${valor.length} y debe ser 32 o 64 caracteres hexadecimales. Vuelve a copiarlo del panel de R2 o crea un token nuevo.`);
+            }
           };
 
           const endpoint = process.env.R2_ENDPOINT ?? "";
@@ -259,20 +277,22 @@ jobs:
           if (bucket.startsWith("s3://") || bucket.includes("/")) {
             fallar("R2_BUCKET debe ser solo el nombre del bucket, sin \"s3://\" ni \"/\".");
           }
+          if (!/^[a-z0-9.-]+$/.test(bucket)) {
+            fallar(`R2_BUCKET contiene caracteres no permitidos (longitud ${bucket.length}); solo se admiten minúsculas, números, punto y guion ([a-z0-9.-]).`);
+          }
+          if (bucket.length < 3 || bucket.length > 63) {
+            fallar(`R2_BUCKET tiene longitud ${bucket.length} y debe tener entre 3 y 63 caracteres.`);
+          }
 
           // --- Credenciales ---
-          if (accessKeyId.length === 0) {
-            fallar("el secreto R2_ACCESS_KEY_ID está vacío o no existe en el repositorio.");
-          }
-          if (secretAccessKey.length === 0) {
-            fallar("el secreto R2_SECRET_ACCESS_KEY está vacío o no existe en el repositorio.");
-          }
+          comprobarCredencial("R2_ACCESS_KEY_ID", accessKeyId);
+          comprobarCredencial("R2_SECRET_ACCESS_KEY", secretAccessKey);
 
           console.log("Configuración de R2: formato correcto");
           console.log(`  R2_ENDPOINT host: ${url.hostname} (protocolo https, sin barra final ni ruta)`);
           console.log(`  R2_BUCKET: presente (${bucket.length} caracteres; valor oculto)`);
-          console.log(`  R2_ACCESS_KEY_ID: presente (${accessKeyId.length} caracteres; valor oculto)`);
-          console.log(`  R2_SECRET_ACCESS_KEY: presente (${secretAccessKey.length} caracteres; valor oculto)`);
+          console.log(`  R2_ACCESS_KEY_ID: presente (${accessKeyId.length} caracteres hex; valor oculto)`);
+          console.log(`  R2_SECRET_ACCESS_KEY: presente (${secretAccessKey.length} caracteres hex; valor oculto)`);
           NODE
 
       - name: Subir a R2

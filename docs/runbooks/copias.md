@@ -42,10 +42,14 @@ Ninguno está en el repositorio. Se crean en *Settings → Secrets and variables
 Formato exacto de R2: `R2_ENDPOINT` es
 `https://<32-hex-de-la-cuenta>.r2.cloudflarestorage.com` (32 caracteres
 hexadecimales, en minúsculas o mayúsculas, **sin barra final, ni ruta, ni
-comillas**; se copia de Cloudflare → R2 → Overview → S3 API) y `R2_BUCKET` es
-solo el nombre del bucket (sin `s3://` ni `/`). El workflow los valida (y
-comprueba que las credenciales R2 no estén vacías) en el paso «Comprobar la
-configuración de R2 (sin mostrar secretos)» antes de «Subir a R2».
+comillas**; se copia de Cloudflare → R2 → Overview → S3 API). `R2_BUCKET` es
+solo el nombre del bucket (minúsculas, números, punto y guion; 3 a 63
+caracteres; sin `s3://` ni `/`). `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY`
+son el token de API de R2 en **hexadecimal puro** (32 y 64 caracteres hex
+respectivamente), copiado del panel de R2 **sin espacios ni saltos de línea**.
+El workflow valida todo esto (sin mostrar los valores, solo longitudes) en el
+paso «Comprobar la configuración de R2 (sin mostrar secretos)» antes de «Subir
+a R2».
 
 Además, en T10 hay que crear el bucket privado con ciclo de vida de 90 días en
 el panel de R2 y el monitor Heartbeat de UptimeRobot (ver abajo).
@@ -95,8 +99,11 @@ El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
 9. Comprueba la configuración de R2 sin mostrar secretos: `R2_ENDPOINT` debe
    ser `https://<32-hex>.r2.cloudflarestorage.com` con protocolo `https:`, sin
    espacios, comillas, plantillas (`<…>`), barra final, ruta, query ni hash;
-   `R2_BUCKET` no puede estar vacío ni llevar espacios, `s3://` o `/`; las
-   credenciales no pueden estar vacías. Muestra solo el host y longitudes.
+   `R2_BUCKET` no puede estar vacío ni llevar espacios, `s3://` o `/`, solo
+   admite `[a-z0-9.-]` y debe medir entre 3 y 63 caracteres; las credenciales
+   no pueden estar vacías, no pueden llevar espacios, saltos de línea ni
+   caracteres de control y deben ser hexadecimales puras (32 o 64 caracteres).
+   Muestra solo el host y longitudes.
 10. Sube el `.age` a R2 con `aws s3 cp`.
 11. Borra los temporales con `if: always()`, incluso si algo falla.
 12. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
@@ -182,6 +189,17 @@ Si has restaurado en staging, sigue `docs/runbooks/restauracion.md`.
    o la ruta del bucket. Debe ser exactamente
    `https://<32-hex-de-la-cuenta>.r2.cloudflarestorage.com`; `R2_BUCKET` es
    solo el nombre del bucket.
+   Si la subida falla con `AWS_ERROR_HTTP_INVALID_HEADER_VALUE: Invalid header
+   value` (exit 1), el `Authorization` que firma `aws s3 cp` es inválido: casi
+   siempre `R2_ACCESS_KEY_ID` o `R2_SECRET_ACCESS_KEY` llevan un espacio, un
+   salto de línea o un carácter no hexadecimal pegado por error. El paso
+   «Comprobar la configuración de R2 (sin mostrar secretos)» lo detecta antes
+   de subir e indica qué secreto falla y su longitud, sin mostrar el valor.
+   Corrige el secret copiándolo de nuevo desde Cloudflare → R2 → Manage API
+   Tokens (sin espacios ni saltos de línea). Si el token no se puede recuperar
+   o no se ve el secreto, crea uno nuevo con permiso de escritura sobre el
+   bucket (Object Read & Write), actualiza ambos secretos y **revoca el
+   anterior**; después lanza *Run workflow* (`workflow_dispatch`).
 2. **Revisa los secretos**: que existan y que `AGE_RECIPIENT` sea una clave
    pública válida (en age 1.4 empieza por `age1pq…`). Si el paso «Cifrar con
    age» falla con `pq plugin: couldn't start plugin: exec: "age-plugin-pq"`,
