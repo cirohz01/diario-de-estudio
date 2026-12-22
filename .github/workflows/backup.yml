@@ -48,14 +48,6 @@ jobs:
           test -n "$SUPABASE_DB_URL"
           psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -tAc "SELECT 1;"
       
-      - name: Verificar conexión PostgreSQL
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          set -euo pipefail
-          test -n "$SUPABASE_DB_URL"
-          psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -tAc "SELECT 1;"
-
       - name: Crear el volcado (esquema + datos, con auth)
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
