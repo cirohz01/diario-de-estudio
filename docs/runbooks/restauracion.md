@@ -142,6 +142,119 @@ Se hace **cada trimestre** en staging, con fecha y resultado. Plantilla:
 Si algo falla, se abre una incidencia y **no se da el trimestre por bueno**
 hasta restaurar una copia con éxito.
 
+### Registro de ensayos
+
+| Fecha | Copia usada | Entorno | Resultado | Notas |
+|---|---|---|---|---|
+| 2026-12-22 | `2026-12-22.sql.age` | Base temporal local en Docker (copia de staging `ejnvrfwhtewkfijveiap`) | OK con salvedad local de `auth` | 2 usuarios, 13 sesiones, 1 objetivo, 2 `auth.users`, 7 políticas RLS; ver detalle abajo |
+
+---
+
+## Ensayo local con la copia cifrada de staging (2026-12-22)
+
+| Campo | Valor |
+|---|---|
+| Fecha | 2026-12-22 |
+| Copia usada | `2026-12-22.sql.age` (descargada de R2, 31 000 bytes) |
+| Proyecto de origen | staging `ejnvrfwhtewkfijveiap` (migraciones `0001`–`0005`, seed ficticio: Ana/Bruno) |
+| Base restaurada | Temporal en Docker `diario-restauracion-t10`, puerto local 54400 → 5432, base `postgres`, imagen `public.ecr.aws/supabase/postgres:17.12.0.009` |
+| Descifrado | Sí: `age` 1.4.0 → `restauracion.sql` de 29 341 bytes, 5 `CREATE TABLE` y 31 `COPY` |
+| Esquema y datos | OK: 0 errores y 0 avisos tras preparar el esquema `auth` (ver notas) |
+| Recuentos | `auth.users`: 2 · `public.usuarios`: 2 · `public.sesiones_estudio`: 13 (Ana 12, Bruno 1) · `public.objetivos`: 1 (Ana, 300 min) · `auth.identities`: 2 · `public.limites`: 0 · `public.recuperaciones`: 0 |
+| Fechas y clave foránea | 13 sesiones con fecha no nula y minutos > 0, 12 días distintos, rango 2026-11-16 a 2026-12-20; `usuarios_id_fkey` → `auth.users` validada |
+| Políticas RLS | 7 en `public` (4 en `objetivos`, 2 en `sesiones_estudio`, 1 en `usuarios`); RLS activa en las 5 tablas de `public` (`limites`, `objetivos`, `recuperaciones`, `sesiones_estudio`, `usuarios`) |
+| Funciones | `public.consumir_limite(text, integer, integer)` y `public.limpiar_sesiones_inactivas()` presentes |
+| Aislamiento 2 usuarios | OK en transacción revertida: Ana ve 12 sesiones, 1 usuario y 1 objetivo; Bruno ve 1 sesión, 1 usuario y 0 objetivos |
+| Trigger de auth recreado | Sí: `sincronizar_usuario` sobre `auth.users` con el SQL del paso 3 |
+| Limpieza | Contenedor `diario-restauracion-t10` eliminado; `restauracion.sql` y `2026-12-22.sql.age` borrados de Temp (carpeta eliminada); sin restos en el repositorio |
+| Incidencias / notas | Ver «Incidencias de la imagen local» abajo |
+| Quién | Agente implementador SDD (asistido) |
+
+**Incidencias de la imagen local:**
+
+- La imagen `public.ecr.aws/supabase/postgres` trae un esquema `auth` antiguo
+  (5 tablas, columna `confirmed_at` en vez de `email_confirmed_at`, sin
+  `auth.identities` y `auth.uid()` leyendo `request.jwt.claim.sub`), no el que
+  deja GoTrue en un proyecto Supabase alojado. Al restaurar sin más sobre la
+  imagen local, fallan 25 `COPY` de `auth.*` (`column "email_confirmed_at" of
+  relation "users" does not exist`, `column "parent" of relation
+  "refresh_tokens" does not exist`, `column "ip_address" of relation
+  "audit_log_entries" does not exist` y 22 `relation "auth.…" does not exist`);
+  `public` sí se restaura, pero `auth.users` queda a 0 y los datos de `public`
+  apuntan a usuarios de `auth` inexistentes. No es un problema de la copia: es
+  andamiaje del contenedor local.
+- Solución local: inicializar `auth` con las migraciones de GoTrue v2.199.0
+  (imagen local `public.ecr.aws/supabase/gotrue:v2.199.0`, `auth migrate`,
+  78 migraciones) y restaurar como `supabase_admin` (el usuario `postgres` de
+  la imagen no tiene permisos sobre los objetos de `auth` creados por GoTrue;
+  en un proyecto Supabase alojado el esquema `auth` ya existe con sus
+  permisos). Después, la restauración termina con 0 errores y 0 avisos.
+- El `migrate` de GoTrue creó `public.schema_migrations` (78 filas) como
+  andamiaje local; se borró para dejar en `public` solo las 5 tablas del
+  volcado. La extensión `pg_cron` del volcado se instaló sin error en la base
+  `postgres` de la imagen `17.12.0.009`.
+- No se tocó el Supabase local, ni staging/producción remotos, ni R2. El
+  volcado descifrado y el `.age` se borraron de Temp al terminar.
+
+**Limitación:** la copia es de staging y contiene el seed ficticio (Ana/Bruno);
+el ensayo con una copia de producción queda pendiente tras crear el proyecto
+`prod`, y la restauración real se hará en un proyecto staging vacío.
+
+### Comandos usados (bash en Windows; en PowerShell adapta `$TEMP`)
+
+```bash
+# 0. age 1.4.0 instalado con winget (no está en el PATH del equipo): usa su ruta
+#    <ruta-age> sin añadirlo a dependencias del repo.
+
+# 1. Descifrar en $TEMP/restauracion (nunca imprimir el contenido)
+<ruta-age> -d -i "<ruta-clave>" -o "$TEMP/restauracion/restauracion.sql" \
+  "$TEMP/restauracion/2026-12-22.sql.age"
+ls -l "$TEMP/restauracion/restauracion.sql"            # ~29 KB
+grep -c 'CREATE TABLE' "$TEMP/restauracion/restauracion.sql"   # 5
+grep -c 'COPY' "$TEMP/restauracion/restauracion.sql"           # 31
+
+# 2. Postgres temporal (imagen fijada; puerto 54400)
+docker run -d --name diario-restauracion-t10 \
+  -e POSTGRES_PASSWORD=ensayo -p 54400:5432 \
+  public.ecr.aws/supabase/postgres:17.12.0.009
+for i in $(seq 1 30); do sleep 2; \
+  docker exec diario-restauracion-t10 pg_isready -U postgres -h 127.0.0.1 -p 5432 && break; \
+done
+
+# 3. Preparar el esquema auth como en un proyecto Supabase alojado
+docker exec -e PGPASSWORD=ensayo diario-restauracion-t10 \
+  psql -h 127.0.0.1 -U supabase_admin -d postgres -X \
+  -c 'drop schema if exists auth cascade; create schema auth;'
+docker run --rm \
+  -e GOTRUE_DB_DRIVER=postgres \
+  -e "DATABASE_URL=postgres://supabase_admin:ensayo@host.docker.internal:54400/postgres?sslmode=disable" \
+  -e API_EXTERNAL_URL=http://localhost:9999 \
+  -e GOTRUE_SITE_URL=http://localhost:9999 \
+  -e GOTRUE_JWT_SECRET=secreto-local-de-ensayo \
+  --entrypoint /usr/local/bin/auth \
+  public.ecr.aws/supabase/gotrue:v2.199.0 migrate
+
+# 4. Copiar y restaurar (0 errores; en Git Bash, MSYS_NO_PATHCONV=1 evita que
+#    /tmp/... se convierta en ruta de Windows)
+docker cp "$TEMP/restauracion/restauracion.sql" \
+  diario-restauracion-t10:/tmp/restauracion.sql
+MSYS_NO_PATHCONV=1 docker exec diario-restauracion-t10 sh -c \
+  'psql "postgresql://supabase_admin:ensayo@127.0.0.1:5432/postgres" -X -q \
+   -v ON_ERROR_STOP=0 -f /tmp/restauracion.sql > /tmp/restore.log 2>&1'
+# Revisar SOLO las líneas ERROR/AVISO del log; nunca imprimir el volcado.
+
+# 5. Recrear el trigger de sincronización (paso 3 de este runbook) y verificar
+#    recuentos, RLS (pg_policies/pg_tables), funciones, fechas y FK con psql:
+docker exec -i -e PGPASSWORD=ensayo diario-restauracion-t10 \
+  psql -h 127.0.0.1 -U supabase_admin -d postgres -X -tA
+
+# 6. Limpiar
+docker rm -f diario-restauracion-t10
+rm -f "$TEMP/restauracion/restauracion.sql" \
+  "$TEMP/restauracion/2026-12-22.sql.age"
+rmdir "$TEMP/restauracion"
+```
+
 ---
 
 ## Ensayo local hecho en T8 (2026-12-12)
