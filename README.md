@@ -70,7 +70,7 @@ El E2E puede apuntarse a staging sin arrancar servidor local:
 BASE_URL=https://staging.estudiaza.win npm run test:e2e
 ```
 
-Variables por entorno, migraciones y lista de comprobación antes de producción: [`docs/runbooks/despliegue.md`](docs/runbooks/despliegue.md). T10 sigue en curso: cuentas de Cloudflare y Supabase `staging` creadas; todavía no hay despliegue.
+Variables por entorno, migraciones y lista de comprobación en [`docs/runbooks/despliegue.md`](docs/runbooks/despliegue.md). T10 en curso, pendiente de validación final: producción y staging desplegados en `https://estudiaza.win` y `https://staging.estudiaza.win`, con copia diaria y monitores en verde; el contacto de privacidad es `privacidad@estudiaza.win`.
 
 ## Estructura
 

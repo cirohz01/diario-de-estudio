@@ -364,9 +364,21 @@ node scripts/copia.js
 
 ---
 
-## Export manual mensual (fuera del proveedor)
+## Export manual mensual y export de datos de un usuario
 
 RNF-6 pide un export que no dependa de R2. Se hace **el día 1 de cada mes**.
+
+### Recordatorio
+
+- **Mecanismo elegido:** recordatorio recurrente en el **calendario de la
+  persona responsable**, el día 1 de cada mes.
+- **Próximo recordatorio:** **2027-01-01**.
+- **Estado (2026-12-22):** no consta ningún export mensual realizado todavía;
+  el primero será el **2027-01-01**.
+- Si un mes no hay copia, no se inventa: se anota la incidencia y se genera una
+  copia manual.
+
+### Copia completa mensual fuera del proveedor
 
 - **Quién:** la persona responsable del proyecto.
 - **Dónde:** un disco externo cifrado o un medio offline, en un sitio distinto
@@ -381,14 +393,96 @@ Procedimiento:
 2. Comprueba que se descifra con `age -d` y que contiene `CREATE TABLE` y
    `COPY`. Vuelve a borrar el `.sql` en claro.
 3. Copia el `.age` al medio externo cifrado.
-4. Anota el registro:
 
-| Mes | Fecha | Archivo | Descifra OK | Dónde | Quién |
-|---|---|---|---|---|---|
-| 2026-12 | 2026-12-01 | `2026-12-01.sql.age` | Sí / No | Disco cifrado A | — |
+### Export de datos de un usuario (a petición o de la cuenta responsable)
 
-Si un mes no hay copia, no se inventa: se anota la incidencia y se genera una
-copia manual.
+Se usa para atender acceso o portabilidad (`derechos.md` §5) o para el export
+manual mensual de la cuenta de la persona responsable. Incluye **solo**:
+
+- la fila de `public.usuarios` (`id`, `email`, `email_verificado`, `creadoEn`);
+- todas sus filas de `public.sesiones_estudio` (`id`, `fecha`, `tema`,
+  `minutos`, `creadoEn`, `actualizadoEn`, `origen_id`);
+- su fila de `public.objetivos` (`minutos`, `actualizadoEn`), si existe.
+
+**No incluye** contraseña ni hashes, tokens, sesiones de `auth`, identidades,
+`public.limites` ni `public.recuperaciones`.
+
+Pasos (no pegues la cadena de conexión ni el contenido del export en logs,
+issues, chats ni en el repositorio):
+
+1. Localiza el usuario por su correo verificado:
+
+   ```sql
+   select id, email, "email_verificado", "creadoEn"
+   from public.usuarios
+   where lower(email) = lower('<correo-de-la-cuenta>');
+   ```
+
+   Con `psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -c "<consulta>"` o
+   `npx supabase db query --remote --read-only --yes "<consulta>"` (este último
+   usa el proyecto enlazado: comprueba antes si es `staging` o `prod`).
+
+2. Genera el JSON en un archivo temporal **fuera del repositorio**
+   (`%TEMP%` en Windows, `$TMPDIR` en Linux/macOS), con el mismo formato del
+   Anexo C (`diario-de-estudio/export` v1):
+
+   ```bash
+   psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -tA \
+     -v uid='<uuid-del-usuario>' \
+     -o "$TEMP/diario-export-<uuid>.json" <<'SQL'
+   select jsonb_pretty(jsonb_build_object(
+     'formato', 'diario-de-estudio/export',
+     'version', 1,
+     'exportadoEn', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+     'usuario', (
+       select jsonb_build_object('id', id, 'email', email,
+         'emailVerificado', "email_verificado", 'creadoEn', "creadoEn")
+       from public.usuarios where id = :'uid'::uuid
+     ),
+     'sesiones', coalesce((
+       select jsonb_agg(to_jsonb(s) order by s.fecha, s."creadoEn")
+       from (
+         select id, fecha, tema, minutos, "creadoEn", "actualizadoEn", origen_id
+         from public.sesiones_estudio where usuario_id = :'uid'::uuid
+       ) s
+     ), '[]'::jsonb),
+     'objetivoSemanal', (
+       select minutos from public.objetivos where usuario_id = :'uid'::uuid
+     )
+   ));
+   SQL
+
+   test -s "$TEMP/diario-export-<uuid>.json"
+   ```
+
+   Alternativa por panel para volúmenes pequeños: Supabase → **Table Editor** →
+   descargar CSV de `public.usuarios` (la fila con ese `id`),
+   `public.sesiones_estudio` (filtrando por `usuario_id`) y
+   `public.objetivos` (filtrando por `usuario_id`). No descargues
+   `auth.users` ni las tablas técnicas `limites`/`recuperaciones`.
+
+3. Entrega:
+   - **Solicitud del titular:** verifica antes la identidad (`derechos.md`
+     §3) y envía el JSON como adjunto al correo verificado, o deja un archivo
+     temporal cifrado con `age -p "$TEMP/diario-export-<uuid>.json"` y
+     comunica la contraseña por otro canal privado. Nunca en enlace público.
+   - **Export mensual propio:** cifra con `age -r "$AGE_RECIPIENT"` y copia el
+     `.age` al medio externo cifrado (12 últimos), o guarda la copia completa
+     del apartado anterior.
+4. Borra el JSON en claro (y el `.age` temporal si no se conserva) del equipo y
+   del canal de entrega en cuanto se confirme la recepción.
+
+### Registro de exports (sin datos personales)
+
+En el repositorio solo se anota fecha, motivo y resultado; el destinatario y
+cualquier detalle van en una hoja privada fuera del repositorio. Plantilla:
+
+| Fecha | Motivo | Contenido | Verificado | Entrega | Quién | Notas |
+|---|---|---|---|---|---|---|
+| 2026-12-22 | — | — | — | — | — | Sin exports todavía; el primero será el 2027-01-01 |
+
+Prohibido en el repositorio: correo o nombre del titular, contenido de sus
+sesiones o capturas del export.
 
 ---
 

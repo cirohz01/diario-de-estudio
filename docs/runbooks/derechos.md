@@ -16,7 +16,7 @@ proceso manual, en **≤ 30 días**.
 
 | Concepto | Valor |
 |---|---|
-| Canal publicado | El correo de contacto de `src/lib/contacto.ts` (el mismo que aparece en `/privacidad`). |
+| Canal publicado | `privacidad@estudiaza.win` (definido en `src/lib/contacto.ts` y publicado en `/privacidad`). |
 | Plazo máximo | **30 días naturales** desde que se verifica la identidad. |
 | Ampliación | Si la solicitud es compleja, se puede ampliar 2 meses más avisando dentro de los primeros 30 días. |
 | Coste | Gratis. Solo se cobra un segundo ejemplar de la misma copia si se pide repetido. |
@@ -75,10 +75,16 @@ tabla, no se guarda.
 
 ## 5. Cómo se entrega la copia (acceso y portabilidad)
 
-1. Se genera el JSON de sesiones y objetivo con el mismo formato del Anexo C
-   de la spec (`formato: "diario-de-estudio/export"`, `version: 1`).
+1. Se genera el export de datos de la persona con el procedimiento «Export de
+   datos de un usuario» de [`copias.md`](copias.md): JSON en el formato del
+   Anexo C (`formato: "diario-de-estudio/export"`, `version: 1`) con su fila de
+   `public.usuarios`, sus `sesiones_estudio` y su `objetivos` (si existe). No
+   incluye contraseña, tokens ni datos de `auth`, `limites` o `recuperaciones`.
 2. Se envía como **adjunto** al correo verificado, nunca como enlace público.
-3. Se borra cualquier copia temporal del equipo al terminar.
+   Si se usa un canal de descarga temporal, el archivo va cifrado con `age`
+   (contraseña) y la clave se comunica por otro canal privado.
+3. Se borra cualquier copia temporal del equipo y del canal de entrega al
+   terminar.
 4. El JSON contiene datos personales: el aviso de borrado va en el mismo
    correo, igual que en el runbook de migración.
 

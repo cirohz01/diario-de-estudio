@@ -1,2 +1,2 @@
-// TODO T10: sustituir por el correo del dominio real.
-export const CORREO_CONTACTO = "privacidad@diariodeestudio.test";
+// Correo público de contacto y privacidad (se muestra en /privacidad).
+export const CORREO_CONTACTO = "privacidad@estudiaza.win";

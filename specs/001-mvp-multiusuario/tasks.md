@@ -522,6 +522,16 @@
 - **Suite local:** `npm run test:e2e` → **8 passed + 1 skipped** (`remoto.spec.js` se salta sin `E2E_REMOTO`), 2.9 min; servidor de `astro dev` parado, puerto 4321 libre. `npm test` 238/238 y `npx astro check` 0 errores, 0 avisos, 0 pistas.
 - **Documentación:** `tests/README.md` (modo remoto y comando del humo; correo solo en local con Mailpit) y `docs/runbooks/despliegue.md` (sección «E2E local y remoto» y lista de comprobación).
 
+**Cierre de flecos T10 (2026-12-22)**
+
+- **Estado:** T10 **en curso**, no marcada como hecha hasta la validación final RF por RF. Producción live en `https://estudiaza.win` (Worker `diario-de-estudio`, Supabase `prod` `ohjchpjgjwphcqvfuyhc`, migraciones `0001`–`0005`, SMTP Resend y plantillas en español, DNS A/AAAA, HTTPS forzado, CSP con hashes, CSRF y `APP_URL`); staging live en `https://staging.estudiaza.win` con seed ficticio. Copia diaria de producción en R2 en verde (`prod/AAAA-MM-DD.sql.age`) y monitor diario `monitor.yml` en verde; Heartbeat de UptimeRobot con ping.
+- **E2E:** `npm run test:e2e` local → 8 passed + 1 skipped (modo remoto); humo remoto de staging (`BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1`, 2 logins de solo lectura) → 1 passed.
+- **Contacto real:** `CORREO_CONTACTO` en `src/lib/contacto.ts` pasa a `privacidad@estudiaza.win` (sin TODO ni el correo provisional anterior); `/privacidad` actualizada (última actualización 22-dic-2026, Cloudflare incluye copias cifradas); test unitario nuevo `tests/unit/contacto.test.js`; `docs/runbooks/despliegue.md` y `README.md` al día.
+- **Export manual y recordatorio:** `docs/runbooks/copias.md` documenta la copia completa mensual, el export de datos de un usuario (`public.usuarios`, `sesiones_estudio`, `objetivos`; sin contraseñas, tokens, `auth`, `limites` ni `recuperaciones`) con SQL reproducible, entrega segura (adjunto verificado o `age -p`), borrado tras entregar y registro sin datos personales; `derechos.md` §5 enlaza el procedimiento. Recordatorio elegido: calendario de la persona responsable el día 1 de cada mes; próximo y primer export **2027-01-01**; a 2026-12-22 no consta ningún export mensual.
+- **Coste:** revisión 2026-12-22 en `docs/runbooks/despliegue.md` («Revisión de coste»): Supabase Free x2, Cloudflare Workers Free, R2 Free, Resend Free, UptimeRobot Free y GitHub Actions Free; único gasto el dominio `estudiaza.win` (importe no consta); 0 €/mes; próxima revisión trimestral y siguiente ensayo de restauración con copia de producción el **2027-03-22**.
+- **Verificación:** `npm test` 240/240, `npm run test:api` 58/58 (Supabase local), `npm run test:e2e` 8 passed + 1 skipped y `npx astro check` 0 errores/avisos/pistas; sin restos del correo provisional en el código.
+- **Pendientes:** confirmar que el reenvío de `privacidad@estudiaza.win` funciona (persona responsable), monitor HTTP de UptimeRobot de producción a `https://estudiaza.win/api/salud`, ensayo de restauración con copia de producción, validación final RF por RF del reviewer y cierre de T10.
+
 ---
 
 ## Riesgos de la ejecución

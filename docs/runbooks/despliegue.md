@@ -1,13 +1,19 @@
-# Runbook — Despliegue previsto (T10)
+# Runbook — Despliegue (T10)
 
-> **Estado (2026-12-22): T10 en curso.** Repo en GitHub con `main` y `staging`
-> subidas, dominio `estudiaza.win` en Cloudflare y Supabase `staging`
-> (`ejnvrfwhtewkfijveiap`, Fráncfort) con las migraciones `0001`–`0005`
-> aplicadas, config remota, seed ficticio, SMTP de Resend y correo real
-> verificado. Bucket R2 privado (EU) con copia diaria funcionando y Bucket
-> Lock. Pendientes: producción (Supabase `prod`, Worker `prod`, secretos y DNS),
-> ensayo de restauración en staging y comprobar los monitores de UptimeRobot.
-> Lo que sigue es el plan completo; lo pendiente se anota en
+> **Estado (2026-12-22): T10 en curso, pendiente de validación final.**
+> Producción **live** en `https://estudiaza.win` (Worker `diario-de-estudio`,
+> Supabase `prod` `ohjchpjgjwphcqvfuyhc`, migraciones `0001`–`0005`, SMTP de
+> Resend y plantillas en español, DNS A/AAAA, HTTPS forzado y `APP_URL`
+> correcto); staging en `https://staging.estudiaza.win` con seed ficticio.
+> Copia diaria de producción en R2 en verde (`prod/AAAA-MM-DD.sql.age`),
+> monitor diario en verde y ensayo local de restauración con copia de staging
+> hecho; E2E local (8/8) y humo E2E remoto en staging en verde. Contacto de
+> privacidad real (`privacidad@estudiaza.win`), export mensual documentado
+> (primer export 2027-01-01) y revisión de coste hecha (ver «Revisión de
+> coste»). **Pendientes:** confirmar que el reenvío de
+> `privacidad@estudiaza.win` funciona (persona responsable), monitor HTTP de
+> UptimeRobot apuntando a `https://estudiaza.win/api/salud`, ensayo con copia
+> de producción, validación final RF por RF y cierre. Lo pendiente se anota en
 > `specs/001-mvp-multiusuario/tasks.md`.
 
 Objetivo: producción en el dominio propio, con staging separado, copias
@@ -246,31 +252,36 @@ entorno):
 
 ## Lista de comprobación antes de producción
 
-- [ ] Staging y prod en la UE, con RLS verificada en ambos.
-- [ ] Migraciones aplicadas y `api.max_rows = 100000`.
-- [ ] Workers Builds conectados: `diario-de-estudio` (rama `main`) y
+- [x] Staging y prod en la UE, con RLS verificada en ambos.
+- [x] Migraciones aplicadas y `api.max_rows = 100000`.
+- [x] Workers Builds conectados: `diario-de-estudio` (rama `main`) y
       `diario-de-estudio-staging` (rama `staging`, build variable
       `CLOUDFLARE_ENV=staging`), con dominios `estudiaza.win` y
       `staging.estudiaza.win`.
-- [ ] `APP_URL` correcto en `wrangler.jsonc` y secretos de Supabase
+- [x] `APP_URL` correcto en `wrangler.jsonc` y secretos de Supabase
       (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`)
       creados como Secret en cada Worker; nada de secretos en el repositorio.
-- [ ] Bucket R2 privado (EU), ciclo de vida de 90 días, Bucket Lock de 89
-      días y copia del día subida.
-- [ ] Monitor Heartbeat de UptimeRobot (copia diaria, alerta a las 26 h) y
-      monitor HTTP de UptimeRobot (`/api/salud`, 5 min) creados y probados;
-      secret `UPTIMEROBOT_HEARTBEAT_URL` configurado.
-- [ ] `/api/salud` responde 200 y una caída simulada dispara la alerta.
-- [ ] Restauración en staging completada y anotada.
-- [ ] E2E, accesibilidad y límites en verde (T9): en local `npm run test:e2e`;
+- [x] Bucket R2 privado (EU), ciclo de vida de 90 días, Bucket Lock de 89
+      días y copia diaria de producción subida (`prod/AAAA-MM-DD.sql.age`).
+- [ ] Monitores de UptimeRobot: Heartbeat de la copia diaria en verde;
+      **falta** el monitor HTTP de producción apuntando a
+      `https://estudiaza.win/api/salud` cada 5 min y probar la alerta de caída.
+      Secret `UPTIMEROBOT_HEARTBEAT_URL` configurado.
+- [x] `/api/salud` responde 200 en staging y producción.
+- [ ] Restauración: ensayo local con copia de staging hecho (2026-12-22); falta
+      el ensayo con una **copia de producción** y la restauración en un
+      proyecto staging vacío. Próximo ensayo trimestral: 2027-03-22.
+- [x] E2E, accesibilidad y límites en verde (T9): en local `npm run test:e2e`;
       en staging, humo de solo lectura con
       `BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js`
       (no arranca servidor ni toca la base local; los flujos de correo con
       enlace solo se automatizan en local con Mailpit y en staging se probaron
       a mano con un buzón real).
 - [ ] SPF, DKIM y DMARC correctos; correos probados en Gmail y Outlook.
-- [ ] Export manual mensual recordado y primer registro anotado.
-- [ ] Aprobación manual para el despliegue de producción.
+- [x] Export manual mensual documentado y recordatorio anotado en `copias.md`
+      (calendario el día 1 de cada mes; primer export 2027-01-01; aún sin
+      registro).
+- [x] Producción desplegada en `https://estudiaza.win` (2026-12-22).
 
 ---
 
@@ -288,6 +299,36 @@ entorno):
    enlaces de verificación y recuperación caducan, así que se reenvían.
 4. **Incidencias:** anotar fecha, causa, duración y datos afectados. Si hay
    pérdida de datos, seguir `restauracion.md`.
+
+---
+
+## Revisión de coste
+
+Revisión hecha el **2026-12-22**. Todos los servicios usados están en plan
+gratuito:
+
+| Servicio | Plan | Uso |
+|---|---|---|
+| Supabase | Free (x2) | `staging` (`ejnvrfwhtewkfijveiap`) y `prod` (`ohjchpjgjwphcqvfuyhc`), UE |
+| Cloudflare Workers | Free | Worker de producción y de staging (Workers Builds) |
+| Cloudflare R2 | Free | Copias cifradas, lifecycle 90 días y Bucket Lock 89 días |
+| Resend | Free | SMTP de Auth (verificación y recuperación) |
+| UptimeRobot | Free | Heartbeat de la copia diaria y monitor HTTP de `/api/salud` |
+| GitHub Actions | Free | `backup.yml`, `monitor.yml` y CI del repositorio privado |
+
+- **Coste real:** 0 €/mes además del dominio. El único gasto es el dominio
+  `estudiaza.win`, comprado por la persona responsable; en esta revisión no
+  consta el importe exacto y no se anota.
+- **Próxima revisión trimestral:** **2027-03-22** (comprobar que ningún
+  servicio ha pasado a pago, que el uso sigue dentro de los planes gratuitos y
+  anotar el coste real).
+- **Hitos anotados:** primer export manual mensual el **2027-01-01**
+  (recordatorio recurrente en el calendario el día 1 de cada mes; ver
+  `copias.md`) y siguiente ensayo de restauración trimestral el **2027-03-22**
+  con una **copia de producción** (ver `restauracion.md`). Se registran con
+  fecha y resultado, sin datos personales.
+- Si algún servicio deja de ser gratuito o el coste supera lo previsto (solo
+  el dominio), se para y se revisa antes de activar nada de pago (RNF-13).
 
 ---
 
