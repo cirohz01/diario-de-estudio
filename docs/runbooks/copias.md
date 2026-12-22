@@ -39,6 +39,14 @@ Ninguno está en el repositorio. Se crean en *Settings → Secrets and variables
 | `R2_BUCKET` | Nombre del bucket privado. |
 | `UPTIMEROBOT_HEARTBEAT_URL` | URL de ping del monitor Heartbeat de UptimeRobot. |
 
+Formato exacto de R2: `R2_ENDPOINT` es
+`https://<32-hex-de-la-cuenta>.r2.cloudflarestorage.com` (32 caracteres
+hexadecimales, en minúsculas o mayúsculas, **sin barra final, ni ruta, ni
+comillas**; se copia de Cloudflare → R2 → Overview → S3 API) y `R2_BUCKET` es
+solo el nombre del bucket (sin `s3://` ni `/`). El workflow los valida (y
+comprueba que las credenciales R2 no estén vacías) en el paso «Comprobar la
+configuración de R2 (sin mostrar secretos)» antes de «Subir a R2».
+
 Además, en T10 hay que crear el bucket privado con ciclo de vida de 90 días en
 el panel de R2 y el monitor Heartbeat de UptimeRobot (ver abajo).
 
@@ -84,9 +92,14 @@ El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
 7. Comprueba que el archivo no está vacío y que contiene `CREATE TABLE` y
    `COPY`.
 8. Cifra con `age -r "$AGE_RECIPIENT"` → `AAAA-MM-DD.sql.age`.
-9. Sube el `.age` a R2 con `aws s3 cp`.
-10. Borra los temporales con `if: always()`, incluso si algo falla.
-11. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
+9. Comprueba la configuración de R2 sin mostrar secretos: `R2_ENDPOINT` debe
+   ser `https://<32-hex>.r2.cloudflarestorage.com` con protocolo `https:`, sin
+   espacios, comillas, plantillas (`<…>`), barra final, ruta, query ni hash;
+   `R2_BUCKET` no puede estar vacío ni llevar espacios, `s3://` o `/`; las
+   credenciales no pueden estar vacías. Muestra solo el host y longitudes.
+10. Sube el `.age` a R2 con `aws s3 cp`.
+11. Borra los temporales con `if: always()`, incluso si algo falla.
+12. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
     UptimeRobot al final del job. Si algo falla, no hay ping.
 
 Si el workflow no corre o falla, a las 26 h sin ping UptimeRobot manda un
@@ -163,6 +176,12 @@ Si has restaurado en staging, sigue `docs/runbooks/restauracion.md`.
 
 1. **Mira la pestaña Actions** del repositorio: el paso que falló dice si fue
    la conexión, el volcado, `age` o la subida a R2.
+   Si la subida falla con `aws: [ERROR]: Invalid endpoint`, mira el paso
+   «Comprobar la configuración de R2 (sin mostrar secretos)»: `R2_ENDPOINT`
+   suele llevar una plantilla (`<cuenta>`), comillas, espacios, una barra final
+   o la ruta del bucket. Debe ser exactamente
+   `https://<32-hex-de-la-cuenta>.r2.cloudflarestorage.com`; `R2_BUCKET` es
+   solo el nombre del bucket.
 2. **Revisa los secretos**: que existan y que `AGE_RECIPIENT` sea una clave
    pública válida (en age 1.4 empieza por `age1pq…`). Si el paso «Cifrar con
    age» falla con `pq plugin: couldn't start plugin: exec: "age-plugin-pq"`,

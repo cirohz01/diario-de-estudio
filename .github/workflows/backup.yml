@@ -194,6 +194,87 @@ jobs:
           age -r "$AGE_RECIPIENT" -o "$RUNNER_TEMP/copia.sql.age" "$RUNNER_TEMP/copia.sql"
           test -s "$RUNNER_TEMP/copia.sql.age"
 
+      - name: Comprobar la configuración de R2 (sin mostrar secretos)
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          const fallar = (mensaje) => {
+            console.error(`Configuración de R2 no válida: ${mensaje}`);
+            console.error("Revisa los secretos R2_* en GitHub (Settings > Secrets and variables > Actions).");
+            console.error("R2_ENDPOINT debe ser exactamente https://<account_id>.r2.cloudflarestorage.com (32 hex, sin barra final ni ruta), tomado de Cloudflare > R2 > Overview > S3 API. R2_BUCKET es solo el nombre del bucket.");
+            process.exit(1);
+          };
+
+          const endpoint = process.env.R2_ENDPOINT ?? "";
+          const bucket = process.env.R2_BUCKET ?? "";
+          const accessKeyId = process.env.R2_ACCESS_KEY_ID ?? "";
+          const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY ?? "";
+
+          // --- R2_ENDPOINT ---
+          if (endpoint.length === 0) {
+            fallar("el secreto R2_ENDPOINT está vacío o no existe en el repositorio.");
+          }
+          if (/["'`]/.test(endpoint) || /[<>]/.test(endpoint)) {
+            fallar("R2_ENDPOINT parece una plantilla o lleva comillas o ángulos (<, >, \"). Pega el valor real, sin comillas.");
+          }
+          const espacio = endpoint.match(/[\s\u0000-\u001f\u007f]/);
+          if (espacio) {
+            fallar(`R2_ENDPOINT contiene un espacio o carácter de control en la posición ${espacio.index} (¿se copió con salto de línea o espacios?).`);
+          }
+          if (endpoint.endsWith("/")) {
+            fallar("R2_ENDPOINT tiene una barra final; quítala.");
+          }
+
+          let url;
+          try {
+            url = new URL(endpoint);
+          } catch (error) {
+            fallar(`R2_ENDPOINT no se puede parsear con new URL (${error.message}).`);
+          }
+
+          if (url.protocol !== "https:") {
+            fallar(`R2_ENDPOINT usa el protocolo "${url.protocol}" y debe ser "https:".`);
+          }
+          if (!/^[0-9a-f]{32}\.r2\.cloudflarestorage\.com$/i.test(url.hostname)) {
+            fallar(`el host de R2_ENDPOINT es "${url.hostname}" y debe ser "<32 caracteres hex>.r2.cloudflarestorage.com" (sin la ruta del bucket).`);
+          }
+          if (url.pathname !== "/" && url.pathname !== "") {
+            fallar(`R2_ENDPOINT incluye una ruta ("${url.pathname}"); el endpoint no lleva el nombre del bucket ni ruta.`);
+          }
+          if (url.search !== "" || url.hash !== "") {
+            fallar("R2_ENDPOINT no debe llevar query ni fragmento.");
+          }
+
+          // --- R2_BUCKET ---
+          if (bucket.length === 0) {
+            fallar("el secreto R2_BUCKET está vacío o no existe en el repositorio.");
+          }
+          if (/\s/.test(bucket)) {
+            fallar("R2_BUCKET contiene espacios o saltos de línea.");
+          }
+          if (bucket.startsWith("s3://") || bucket.includes("/")) {
+            fallar("R2_BUCKET debe ser solo el nombre del bucket, sin \"s3://\" ni \"/\".");
+          }
+
+          // --- Credenciales ---
+          if (accessKeyId.length === 0) {
+            fallar("el secreto R2_ACCESS_KEY_ID está vacío o no existe en el repositorio.");
+          }
+          if (secretAccessKey.length === 0) {
+            fallar("el secreto R2_SECRET_ACCESS_KEY está vacío o no existe en el repositorio.");
+          }
+
+          console.log("Configuración de R2: formato correcto");
+          console.log(`  R2_ENDPOINT host: ${url.hostname} (protocolo https, sin barra final ni ruta)`);
+          console.log(`  R2_BUCKET: presente (${bucket.length} caracteres; valor oculto)`);
+          console.log(`  R2_ACCESS_KEY_ID: presente (${accessKeyId.length} caracteres; valor oculto)`);
+          console.log(`  R2_SECRET_ACCESS_KEY: presente (${secretAccessKey.length} caracteres; valor oculto)`);
+          NODE
+
       - name: Subir a R2
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
