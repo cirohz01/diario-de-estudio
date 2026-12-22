@@ -7,6 +7,7 @@ name: Copia diaria cifrada
 #       SUPABASE_DB_URL       Cadena de conexión de producción (solo servidor).
 #       AGE_RECIPIENT         Clave PÚBLICA de age para cifrar. La privada no va aquí.
 #       R2_ENDPOINT           https://<cuenta-r2>.r2.cloudflarestorage.com
+#                                  (bucket con jurisdicción EU: https://<cuenta-r2>.eu.r2.cloudflarestorage.com)
 #       R2_ACCESS_KEY_ID      Credencial de R2 con permiso de escritura.
 #       R2_SECRET_ACCESS_KEY  Secreto de esa credencial.
 #       R2_BUCKET             Nombre del bucket.
@@ -205,7 +206,7 @@ jobs:
           const fallar = (mensaje) => {
             console.error(`Configuración de R2 no válida: ${mensaje}`);
             console.error("Revisa los secretos R2_* en GitHub (Settings > Secrets and variables > Actions).");
-            console.error("R2_ENDPOINT debe ser exactamente https://<account_id>.r2.cloudflarestorage.com (32 hex, sin barra final ni ruta), tomado de Cloudflare > R2 > Overview > S3 API. R2_BUCKET es solo el nombre del bucket (minúsculas, números, punto y guion; 3 a 63 caracteres).");
+            console.error("R2_ENDPOINT debe ser exactamente https://<account_id>.r2.cloudflarestorage.com (32 hex, sin barra final ni ruta), tomado de Cloudflare > R2 > bucket > Settings > S3 API. Si el bucket tiene jurisdicción EU (o FedRAMP), el endpoint lleva el segmento de jurisdicción: https://<account_id>.eu.r2.cloudflarestorage.com (o .fedramp.). R2_BUCKET es solo el nombre del bucket (minúsculas, números, punto y guion; 3 a 63 caracteres).");
             console.error("R2_ACCESS_KEY_ID y R2_SECRET_ACCESS_KEY deben ser el token de API de R2 en hexadecimal (32 y 64 caracteres), copiado sin espacios ni saltos de línea.");
             process.exit(1);
           };
@@ -257,8 +258,11 @@ jobs:
           if (url.protocol !== "https:") {
             fallar(`R2_ENDPOINT usa el protocolo "${url.protocol}" y debe ser "https:".`);
           }
-          if (!/^[0-9a-f]{32}\.r2\.cloudflarestorage\.com$/i.test(url.hostname)) {
-            fallar(`el host de R2_ENDPOINT es "${url.hostname}" y debe ser "<32 caracteres hex>.r2.cloudflarestorage.com" (sin la ruta del bucket).`);
+          // El host es <32 hex>.r2.cloudflarestorage.com, o con jurisdicción
+          // <32 hex>.eu.r2.cloudflarestorage.com (bucket EU) / .fedramp. (FedRAMP).
+          // No se admiten otros segmentos ni la ruta del bucket.
+          if (!/^[0-9a-f]{32}(?:\.(?:eu|fedramp))?\.r2\.cloudflarestorage\.com$/i.test(url.hostname)) {
+            fallar(`el host de R2_ENDPOINT es "${url.hostname}" y debe ser "<32 caracteres hex>.r2.cloudflarestorage.com" o, si el bucket tiene jurisdicción, "<32 caracteres hex>.eu.r2.cloudflarestorage.com" (o .fedramp.), sin la ruta del bucket. Mira Cloudflare > R2 > bucket > Settings > S3 API para copiar el endpoint exacto.`);
           }
           if (url.pathname !== "/" && url.pathname !== "") {
             fallar(`R2_ENDPOINT incluye una ruta ("${url.pathname}"); el endpoint no lleva el nombre del bucket ni ruta.`);
@@ -289,7 +293,8 @@ jobs:
           comprobarCredencial("R2_SECRET_ACCESS_KEY", secretAccessKey);
 
           console.log("Configuración de R2: formato correcto");
-          console.log(`  R2_ENDPOINT host: ${url.hostname} (protocolo https, sin barra final ni ruta)`);
+          const jurisdiccion = url.hostname.match(/\.(eu|fedramp)\.r2\.cloudflarestorage\.com$/i);
+          console.log(`  R2_ENDPOINT host: ${url.hostname} (protocolo https, sin barra final ni ruta; jurisdicción: ${jurisdiccion ? jurisdiccion[1].toLowerCase() : "ninguna"})`);
           console.log(`  R2_BUCKET: presente (${bucket.length} caracteres; valor oculto)`);
           console.log(`  R2_ACCESS_KEY_ID: presente (${accessKeyId.length} caracteres hex; valor oculto)`);
           console.log(`  R2_SECRET_ACCESS_KEY: presente (${secretAccessKey.length} caracteres hex; valor oculto)`);

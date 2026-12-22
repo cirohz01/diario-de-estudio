@@ -33,7 +33,7 @@ Ninguno está en el repositorio. Se crean en *Settings → Secrets and variables
 |---|---|
 | `SUPABASE_DB_URL` | Cadena de conexión de producción (solo servidor). |
 | `AGE_RECIPIENT` | Clave **pública** de `age`. La privada nunca se sube. |
-| `R2_ENDPOINT` | `https://<cuenta-r2>.r2.cloudflarestorage.com` |
+| `R2_ENDPOINT` | `https://<cuenta-r2>.r2.cloudflarestorage.com` (bucket EU: `https://<cuenta-r2>.eu.r2.cloudflarestorage.com`) |
 | `R2_ACCESS_KEY_ID` | Credencial de R2 con permiso de escritura. |
 | `R2_SECRET_ACCESS_KEY` | Secreto de esa credencial. |
 | `R2_BUCKET` | Nombre del bucket privado. |
@@ -42,7 +42,12 @@ Ninguno está en el repositorio. Se crean en *Settings → Secrets and variables
 Formato exacto de R2: `R2_ENDPOINT` es
 `https://<32-hex-de-la-cuenta>.r2.cloudflarestorage.com` (32 caracteres
 hexadecimales, en minúsculas o mayúsculas, **sin barra final, ni ruta, ni
-comillas**; se copia de Cloudflare → R2 → Overview → S3 API). `R2_BUCKET` es
+comillas**; se copia de Cloudflare → R2 → bucket → Settings → S3 API). Los
+buckets con **jurisdicción** llevan un segmento extra: los de **EU** usan
+`https://<32-hex-de-la-cuenta>.eu.r2.cloudflarestorage.com` y los de FedRAMP
+`.fedramp.r2.cloudflarestorage.com` (no se admiten otros segmentos). Copia el
+endpoint exacto que muestre *Settings → S3 API* del bucket: si no coincide con
+su jurisdicción, la subida falla. `R2_BUCKET` es
 solo el nombre del bucket (minúsculas, números, punto y guion; 3 a 63
 caracteres; sin `s3://` ni `/`). `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY`
 son el token de API de R2 en **hexadecimal puro** (32 y 64 caracteres hex
@@ -97,7 +102,9 @@ El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
    `COPY`.
 8. Cifra con `age -r "$AGE_RECIPIENT"` → `AAAA-MM-DD.sql.age`.
 9. Comprueba la configuración de R2 sin mostrar secretos: `R2_ENDPOINT` debe
-   ser `https://<32-hex>.r2.cloudflarestorage.com` con protocolo `https:`, sin
+   ser `https://<32-hex>.r2.cloudflarestorage.com` o, con jurisdicción,
+   `https://<32-hex>.eu.r2.cloudflarestorage.com` (`.fedramp.` para FedRAMP),
+   con protocolo `https:`, sin
    espacios, comillas, plantillas (`<…>`), barra final, ruta, query ni hash;
    `R2_BUCKET` no puede estar vacío ni llevar espacios, `s3://` o `/`, solo
    admite `[a-z0-9.-]` y debe medir entre 3 y 63 caracteres; las credenciales
@@ -144,6 +151,7 @@ clave a GitHub ni a la nube.
 ### 1. ¿Existe la copia de hoy?
 
 ```bash
+# Bucket con jurisdicción EU: usa https://<cuenta-r2>.eu.r2.cloudflarestorage.com
 aws s3 ls "s3://<bucket>/" \
   --endpoint-url "https://<cuenta-r2>.r2.cloudflarestorage.com"
 ```
@@ -156,6 +164,7 @@ razonable (no 0 bytes). El nombre usa la fecha UTC porque el cron corre a las
 
 ```bash
 # Descarga la copia del día (cambia la fecha si hace falta)
+# Bucket con jurisdicción EU: --endpoint-url "https://<cuenta-r2>.eu.r2.cloudflarestorage.com"
 aws s3 cp "s3://<bucket>/AAAA-MM-DD.sql.age" "./copia.sql.age" \
   --endpoint-url "https://<cuenta-r2>.r2.cloudflarestorage.com"
 
@@ -187,8 +196,28 @@ Si has restaurado en staging, sigue `docs/runbooks/restauracion.md`.
    «Comprobar la configuración de R2 (sin mostrar secretos)»: `R2_ENDPOINT`
    suele llevar una plantilla (`<cuenta>`), comillas, espacios, una barra final
    o la ruta del bucket. Debe ser exactamente
-   `https://<32-hex-de-la-cuenta>.r2.cloudflarestorage.com`; `R2_BUCKET` es
+   `https://<32-hex-de-la-cuenta>.r2.cloudflarestorage.com` (o
+   `https://<32-hex-de-la-cuenta>.eu.r2.cloudflarestorage.com` si el bucket
+   tiene jurisdicción EU); `R2_BUCKET` es
    solo el nombre del bucket.
+   Si la subida falla con **`An error occurred (AccessDenied) when calling the
+   PutObject operation: Access Denied`** en «Subir a R2», el endpoint, el
+   bucket y el token no coinciden:
+   - **Endpoint:** que sea el del bucket (Cloudflare → R2 → bucket → *Settings
+     → S3 API*). Si el bucket tiene **jurisdicción EU**, el endpoint lleva
+     `.eu.` (`https://<32-hex-de-la-cuenta>.eu.r2.cloudflarestorage.com`); sin
+     `.eu.` apunta a la jurisdicción por defecto y R2 responde `AccessDenied`
+     en `PutObject`. Un bucket FedRAMP usa `.fedramp.`. Corrige `R2_ENDPOINT`
+     y relanza *Run workflow*.
+   - **Bucket:** que `R2_BUCKET` sea el nombre exacto del bucket (sin espacios,
+     sin `s3://`, sin `/`, respetando mayúsculas/minúsculas tal como lo
+     muestra R2).
+   - **Token:** que el token de API (`R2_ACCESS_KEY_ID` /
+     `R2_SECRET_ACCESS_KEY`) tenga permiso **Object Read & Write** y esté
+     **aplicado a ese bucket** (en Cloudflare: *R2 → Manage API Tokens* →
+     token → *Applied to*). Un token aplicado a otro bucket o con solo lectura
+     da `AccessDenied`. Si hay que recrearlo, borra el antiguo y actualiza
+     ambos secretos.
    Si la subida falla con `AWS_ERROR_HTTP_INVALID_HEADER_VALUE: Invalid header
    value` (exit 1), el `Authorization` que firma `aws s3 cp` es inválido: casi
    siempre `R2_ACCESS_KEY_ID` o `R2_SECRET_ACCESS_KEY` llevan un espacio, un
