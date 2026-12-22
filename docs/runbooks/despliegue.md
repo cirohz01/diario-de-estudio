@@ -1,12 +1,13 @@
 # Runbook — Despliegue previsto (T10)
 
-> **Estado (2026-12-14): T10 en curso.** Repo en GitHub con `main` y `staging`
-> subidas, dominio `estudiaza.win` en Cloudflare y proyecto Supabase `staging`
-> (`ejnvrfwhtewkfijveiap`, Fráncfort) con las migraciones `0001`–`0004`
-> aplicadas, RLS y `pg_cron` verificados. `wrangler.jsonc` deja listos los dos
-> entornos de Workers (pendiente conectar Workers Builds en el panel de
-> Cloudflare). No hay `prod`, Resend, R2 ni monitores de UptimeRobot
-> todavía. Lo que sigue es el plan completo; lo pendiente se anota en
+> **Estado (2026-12-22): T10 en curso.** Repo en GitHub con `main` y `staging`
+> subidas, dominio `estudiaza.win` en Cloudflare y Supabase `staging`
+> (`ejnvrfwhtewkfijveiap`, Fráncfort) con las migraciones `0001`–`0005`
+> aplicadas, config remota, seed ficticio, SMTP de Resend y correo real
+> verificado. Bucket R2 privado (EU) con copia diaria funcionando y Bucket
+> Lock. Pendientes: producción (Supabase `prod`, Worker `prod`, secretos y DNS),
+> ensayo de restauración en staging y comprobar los monitores de UptimeRobot.
+> Lo que sigue es el plan completo; lo pendiente se anota en
 > `specs/001-mvp-multiusuario/tasks.md`.
 
 Objetivo: producción en el dominio propio, con staging separado, copias
@@ -112,7 +113,16 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
    - SPF, DKIM y DMARC en Cloudflare DNS.
    - Probar verificación y recuperación en Gmail y Outlook.
 7. **Copias y alertas**:
-   - Crear bucket privado en R2 y ciclo de vida de 90 días.
+   - Crear bucket privado en R2 (**jurisdicción EU**) con estas reglas
+     habilitadas:
+     - **Object Lifecycle Rule** `eliminar-copias-90-dias`: *Delete objects*,
+       90 días.
+     - **Bucket Lock Rule** `eliminar-copias-90-dias`: *All objects*, *Lock
+       Duration* 89 días (uno menos que el ciclo de vida, para que el borrado
+       de los 90 días pueda ocurrir).
+     - **Default Multipart Abort Rule** activada.
+     El workflow es idempotente por día: si la copia de hoy ya existe, no la
+     sobrescribe (Bucket Lock) y termina en verde (ver `copias.md`).
    - Crear los secretos de `backup.yml` y `monitor.yml` (ver `copias.md`).
    - En UptimeRobot, crear dos monitores: el **Heartbeat** de la copia diaria
      (intervalo 1 día, alerta pasadas 26 h, URL de ping en el secret
@@ -216,7 +226,8 @@ entorno):
 - [ ] `APP_URL` correcto en `wrangler.jsonc` y secretos de Supabase
       (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`)
       creados como Secret en cada Worker; nada de secretos en el repositorio.
-- [ ] Bucket R2 privado, ciclo de vida de 90 días y copia del día subida.
+- [ ] Bucket R2 privado (EU), ciclo de vida de 90 días, Bucket Lock de 89
+      días y copia del día subida.
 - [ ] Monitor Heartbeat de UptimeRobot (copia diaria, alerta a las 26 h) y
       monitor HTTP de UptimeRobot (`/api/salud`, 5 min) creados y probados;
       secret `UPTIMEROBOT_HEARTBEAT_URL` configurado.

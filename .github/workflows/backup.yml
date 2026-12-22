@@ -13,8 +13,12 @@ name: Copia diaria cifrada
 #       R2_BUCKET             Nombre del bucket.
 #       UPTIMEROBOT_HEARTBEAT_URL  URL de ping del monitor Heartbeat de UptimeRobot
 #                                  (dead-man's switch; ver docs/runbooks/copias.md).
-#   - El bucket de R2 debe ser PRIVADO y con ciclo de vida de 90 días
-#     (se configura en el panel de R2 en T10; el workflow no lo toca).
+#   - El bucket de R2 debe ser PRIVADO, con ciclo de vida de 90 días para
+#     borrar copias antiguas y con Bucket Lock de 89 días (bloqueo 1 día menor
+#     para que el borrado de los 90 días pueda ocurrir; se configura en el
+#     panel de R2 en T10, el workflow no lo toca).
+#   - Repetir el workflow el mismo día no sobrescribe la copia (Bucket Lock,
+#     89 días) y termina en verde si la copia de hoy ya existe.
 #   - El monitor Heartbeat de UptimeRobot (tipo Heartbeat, intervalo 1 día)
 #     avisa por correo si pasan 26 h sin ping. El plan gratuito basta.
 #     UptimeRobot se usa también para el monitor HTTP de /api/salud cada 5 min.
@@ -300,7 +304,8 @@ jobs:
           console.log(`  R2_SECRET_ACCESS_KEY: presente (${secretAccessKey.length} caracteres hex; valor oculto)`);
           NODE
 
-      - name: Subir a R2
+      - name: Comprobar si la copia de hoy ya existe
+        id: copia_hoy
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -310,6 +315,29 @@ jobs:
         run: |
           set -euo pipefail
           FECHA="$(date -u +%F)"
+          echo "fecha=$FECHA" >> "$GITHUB_OUTPUT"
+          if aws s3api head-object \
+            --bucket "$R2_BUCKET" \
+            --key "$FECHA.sql.age" \
+            --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1; then
+            echo "existe=true" >> "$GITHUB_OUTPUT"
+            echo "La copia de hoy ya existe en R2 (protegida por Bucket Lock); no se sobrescribe."
+          else
+            echo "existe=false" >> "$GITHUB_OUTPUT"
+            echo "No hay copia de hoy en R2; se subirá."
+          fi
+
+      - name: Subir a R2
+        if: steps.copia_hoy.outputs.existe != 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          FECHA="${{ steps.copia_hoy.outputs.fecha }}"
           aws s3 cp "$RUNNER_TEMP/copia.sql.age" \
             "s3://$R2_BUCKET/$FECHA.sql.age" \
             --endpoint-url "$R2_ENDPOINT"

@@ -16,13 +16,13 @@ comprueba y qué hacer si falla. Cubre RNF-6 (RPO y RTO ≤ 24 h).
 | Contenido | Esquema de `public` + datos de `public` y `auth` (para restaurar cuentas). |
 | Formato | Un único `AAAA-MM-DD.sql`, cifrado con `age` → `AAAA-MM-DD.sql.age`. |
 | Destino | Bucket **privado** de Cloudflare R2. |
-| Retención | **90 días** (ciclo de vida configurado en R2). |
+| Retención | **90 días** (ciclo de vida configurado en R2), con **Bucket Lock de 89 días** (bloqueo 1 día menor para que el borrado de los 90 días pueda ocurrir). |
 | Alerta | Monitor **Heartbeat** de UptimeRobot: avisa por correo si pasan **26 h sin ping**. |
 | RPO / RTO | 24 h / 24 h. |
 
-El workflow es `.github/workflows/backup.yml`. En T8 se ha escrito, pero **no
-se ha activado**: no hay repositorio, cuenta de R2 ni secretos todavía. Eso se
-hace en T10.
+El workflow es `.github/workflows/backup.yml` y está activo: la copia diaria
+se sube a R2. Si se repite el mismo día no se sobrescribe la copia existente y
+el workflow termina en verde (ver «Idempotencia diaria y Bucket Lock»).
 
 ### Secretos de GitHub Actions
 
@@ -111,13 +111,53 @@ El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
    no pueden estar vacías, no pueden llevar espacios, saltos de línea ni
    caracteres de control y deben ser hexadecimales puras (32 o 64 caracteres).
    Muestra solo el host y longitudes.
-10. Sube el `.age` a R2 con `aws s3 cp`.
-11. Borra los temporales con `if: always()`, incluso si algo falla.
-12. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
-    UptimeRobot al final del job. Si algo falla, no hay ping.
+10. Comprueba si la copia de hoy ya existe en R2 con `aws s3api head-object`
+    sobre `AAAA-MM-DD.sql.age` (fecha UTC del día). Guarda en las salidas del
+    paso `fecha` y `existe` (`true`/`false`): si existe, registra «La copia de
+    hoy ya existe en R2 (protegida por Bucket Lock); no se sobrescribe.»; si
+    no, «No hay copia de hoy en R2; se subirá.».
+11. Sube el `.age` a R2 con `aws s3 cp` **solo si no existía** la copia de hoy
+    (`if: steps.copia_hoy.outputs.existe != 'true'`), usando en la ruta la
+    misma fecha comprobada en el paso anterior.
+12. Borra los temporales con `if: always()`, incluso si algo falla.
+13. Si todo ha ido bien (también cuando la copia de hoy ya existía y no se
+    subió nada), hace ping a la URL del monitor Heartbeat de UptimeRobot al
+    final del job (`if: success()`). Si algo falla, no hay ping y el aviso de
+    fallo (`if: failure()`) lo indica.
 
 Si el workflow no corre o falla, a las 26 h sin ping UptimeRobot manda un
 correo (el aviso de fallo lo da igualmente el Heartbeat al faltar el ping).
+
+### Idempotencia diaria y Bucket Lock
+
+El bucket de R2 es privado y tiene **jurisdicción EU**. Su configuración real
+en Cloudflare (R2 → bucket → Settings) es:
+
+- **Object Lifecycle Rules:** regla `eliminar-copias-90-dias` → *Delete
+  objects*, habilitada, a los **90 días**.
+- **Bucket Lock Rules:** regla `eliminar-copias-90-dias` → *All objects*,
+  *Lock Duration* de **89 días**, habilitada. El bloqueo dura un día menos que
+  el ciclo de vida para que el borrado de los 90 días pueda ejecutarse: un
+  objeto bloqueado no se puede borrar ni sobrescribir mientras dura el
+  bloqueo.
+- **Default Multipart Abort Rule:** habilitada.
+
+La copia diaria se llama `AAAA-MM-DD.sql.age` (fecha UTC del día del cron).
+Una vez subida, Bucket Lock impide reemplazarla el mismo día. Por eso el
+workflow es idempotente por día:
+
+- Si la copia de hoy ya existe, no se sube nada, se borran los temporales y se
+  envía el ping al Heartbeat: relanzar el workflow el mismo día es seguro y
+  termina en verde.
+- Si no existe, se sube con la fecha comprobada.
+- Si dos ejecuciones coinciden y ambas ven que la copia no existe, la segunda
+  subida falla con `ObjectLockedByBucketPolicy`: es una carrera rara, el job
+  queda en rojo con ese mensaje y UptimeRobot no recibe ping en esa ejecución.
+  Relanzar es seguro (la copia del día ya existe y el relanzamiento termina en
+  verde).
+
+No se deben borrar copias antes de los 90 días: Bucket Lock lo impide y el
+ciclo de vida se encarga automáticamente cuando el bloqueo ya ha expirado.
 
 ### Probar el aviso del Heartbeat
 
@@ -218,6 +258,15 @@ Si has restaurado en staging, sigue `docs/runbooks/restauracion.md`.
      token → *Applied to*). Un token aplicado a otro bucket o con solo lectura
      da `AccessDenied`. Si hay que recrearlo, borra el antiguo y actualiza
      ambos secretos.
+   Si la subida falla con **`An error occurred (ObjectLockedByBucketPolicy)
+   when calling the PutObject operation: The object is locked by the bucket
+   policy`** en «Subir a R2», la clave de hoy (`AAAA-MM-DD.sql.age`) ya existe
+   en el bucket y Bucket Lock la protege: no se puede sobrescribir. Suele ser
+   una carrera con otra ejecución del mismo día (o una copia del día ya
+   subida). **No intentes borrar ni reemplazar la copia** (Bucket Lock lo
+   impide y no se deben borrar copias antes de 90 días); relanza el workflow
+   con *Run workflow*: el paso «Comprobar si la copia de hoy ya existe» verá
+   la copia, omitirá la subida y el job terminará en verde.
    Si la subida falla con `AWS_ERROR_HTTP_INVALID_HEADER_VALUE: Invalid header
    value` (exit 1), el `Authorization` que firma `aws s3 cp` es inválido: casi
    siempre `R2_ACCESS_KEY_ID` o `R2_SECRET_ACCESS_KEY` llevan un espacio, un
