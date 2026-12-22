@@ -19,6 +19,11 @@ name: Copia diaria cifrada
 #     panel de R2 en T10, el workflow no lo toca).
 #   - Repetir el workflow el mismo día no sobrescribe la copia (Bucket Lock,
 #     89 días) y termina en verde si la copia de hoy ya existe.
+#   - Clave de objeto de las copias de PRODUCCIÓN: `prod/AAAA-MM-DD.sql.age`
+#     (fecha UTC). La comprobación de idempotencia (`head-object`) y la subida
+#     usan la misma clave. Las copias antiguas de staging en la raíz del bucket
+#     (p. ej. `2026-12-22.sql.age`) son históricas: quedan donde están hasta
+#     que las borre el ciclo de vida de 90 días; el workflow no las toca.
 #   - El monitor Heartbeat de UptimeRobot (tipo Heartbeat, intervalo 1 día)
 #     avisa por correo si pasan 26 h sin ping. El plan gratuito basta.
 #     UptimeRobot se usa también para el monitor HTTP de /api/salud cada 5 min.
@@ -318,13 +323,13 @@ jobs:
           echo "fecha=$FECHA" >> "$GITHUB_OUTPUT"
           if aws s3api head-object \
             --bucket "$R2_BUCKET" \
-            --key "$FECHA.sql.age" \
+            --key "prod/$FECHA.sql.age" \
             --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1; then
             echo "existe=true" >> "$GITHUB_OUTPUT"
-            echo "La copia de hoy ya existe en R2 (protegida por Bucket Lock); no se sobrescribe."
+            echo "La copia de hoy de producción ya existe en R2 (prod/$FECHA.sql.age, protegida por Bucket Lock); no se sobrescribe."
           else
             echo "existe=false" >> "$GITHUB_OUTPUT"
-            echo "No hay copia de hoy en R2; se subirá."
+            echo "No hay copia de hoy de producción en R2 (prod/$FECHA.sql.age); se subirá."
           fi
 
       - name: Subir a R2
@@ -339,7 +344,7 @@ jobs:
           set -euo pipefail
           FECHA="${{ steps.copia_hoy.outputs.fecha }}"
           aws s3 cp "$RUNNER_TEMP/copia.sql.age" \
-            "s3://$R2_BUCKET/$FECHA.sql.age" \
+            "s3://$R2_BUCKET/prod/$FECHA.sql.age" \
             --endpoint-url "$R2_ENDPOINT"
 
       - name: Borrar temporales

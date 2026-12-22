@@ -27,11 +27,16 @@ Requisitos:
 ### 1. Descargar y descifrar
 
 ```bash
-aws s3 cp "s3://<bucket>/AAAA-MM-DD.sql.age" "./copia.sql.age" \
+aws s3 cp "s3://<bucket>/prod/AAAA-MM-DD.sql.age" "./copia.sql.age" \
   --endpoint-url "https://<cuenta-r2>.r2.cloudflarestorage.com"
 
 age -d -i "C:\ruta\clave-privada-age.txt" -o "copia.sql" "copia.sql.age"
 ```
+
+> Las copias de **producción** viven bajo el prefijo `prod/`. La copia de
+> staging `2026-12-22.sql.age` está en la **raíz** del bucket y es histórica
+> (se borrará con el ciclo de vida de 90 días; no intentes borrarla antes por
+> Bucket Lock). Para descargar una copia de staging antigua, quita `prod/`.
 
 ### 2. Restaurar en staging
 
@@ -127,7 +132,7 @@ Se hace **cada trimestre** en staging, con fecha y resultado. Plantilla:
 | Campo | Valor |
 |---|---|
 | Fecha | AAAA-MM-DD |
-| Copia usada | `AAAA-MM-DD.sql.age` |
+| Copia usada | `prod/AAAA-MM-DD.sql.age` |
 | Proyecto staging | `<proyecto-staging>` |
 | Descifrado | Sí / No |
 | Esquema y datos | OK / Incidencias |

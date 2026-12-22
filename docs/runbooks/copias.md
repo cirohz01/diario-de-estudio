@@ -15,6 +15,7 @@ comprueba y qué hacer si falla. Cubre RNF-6 (RPO y RTO ≤ 24 h).
 | Frecuencia | Todos los días a las **03:00 UTC** y a mano con `workflow_dispatch`. |
 | Contenido | Esquema de `public` + datos de `public` y `auth` (para restaurar cuentas). |
 | Formato | Un único `AAAA-MM-DD.sql`, cifrado con `age` → `AAAA-MM-DD.sql.age`. |
+| Clave en R2 | `prod/AAAA-MM-DD.sql.age` (fecha UTC). Las copias antiguas de staging en la raíz del bucket (p. ej. `2026-12-22.sql.age`) son históricas y quedan hasta que las borre el ciclo de vida. |
 | Destino | Bucket **privado** de Cloudflare R2. |
 | Retención | **90 días** (ciclo de vida configurado en R2), con **Bucket Lock de 89 días** (bloqueo 1 día menor para que el borrado de los 90 días pueda ocurrir). |
 | Alerta | Monitor **Heartbeat** de UptimeRobot: avisa por correo si pasan **26 h sin ping**. |
@@ -100,7 +101,8 @@ El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
    junta en `copia.sql`.
 7. Comprueba que el archivo no está vacío y que contiene `CREATE TABLE` y
    `COPY`.
-8. Cifra con `age -r "$AGE_RECIPIENT"` → `AAAA-MM-DD.sql.age`.
+8. Cifra con `age -r "$AGE_RECIPIENT"` → `copia.sql.age` (se sube como
+   `prod/AAAA-MM-DD.sql.age`).
 9. Comprueba la configuración de R2 sin mostrar secretos: `R2_ENDPOINT` debe
    ser `https://<32-hex>.r2.cloudflarestorage.com` o, con jurisdicción,
    `https://<32-hex>.eu.r2.cloudflarestorage.com` (`.fedramp.` para FedRAMP),
@@ -111,14 +113,17 @@ El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
    no pueden estar vacías, no pueden llevar espacios, saltos de línea ni
    caracteres de control y deben ser hexadecimales puras (32 o 64 caracteres).
    Muestra solo el host y longitudes.
-10. Comprueba si la copia de hoy ya existe en R2 con `aws s3api head-object`
-    sobre `AAAA-MM-DD.sql.age` (fecha UTC del día). Guarda en las salidas del
-    paso `fecha` y `existe` (`true`/`false`): si existe, registra «La copia de
-    hoy ya existe en R2 (protegida por Bucket Lock); no se sobrescribe.»; si
-    no, «No hay copia de hoy en R2; se subirá.».
+10. Comprueba si la copia de hoy de producción ya existe en R2 con
+    `aws s3api head-object` sobre `prod/AAAA-MM-DD.sql.age` (fecha UTC del
+    día). Guarda en las salidas del paso `fecha` y `existe` (`true`/`false`):
+    si existe, registra «La copia de hoy de producción ya existe en R2
+    (prod/AAAA-MM-DD.sql.age, protegida por Bucket Lock); no se sobrescribe.»;
+    si no, «No hay copia de hoy de producción en R2 (prod/AAAA-MM-DD.sql.age);
+    se subirá.».
 11. Sube el `.age` a R2 con `aws s3 cp` **solo si no existía** la copia de hoy
-    (`if: steps.copia_hoy.outputs.existe != 'true'`), usando en la ruta la
-    misma fecha comprobada en el paso anterior.
+    (`if: steps.copia_hoy.outputs.existe != 'true'`), a la clave
+    `prod/AAAA-MM-DD.sql.age` con la misma fecha comprobada en el paso
+    anterior.
 12. Borra los temporales con `if: always()`, incluso si algo falla.
 13. Si todo ha ido bien (también cuando la copia de hoy ya existía y no se
     subió nada), hace ping a la URL del monitor Heartbeat de UptimeRobot al
@@ -142,14 +147,18 @@ en Cloudflare (R2 → bucket → Settings) es:
   bloqueo.
 - **Default Multipart Abort Rule:** habilitada.
 
-La copia diaria se llama `AAAA-MM-DD.sql.age` (fecha UTC del día del cron).
-Una vez subida, Bucket Lock impide reemplazarla el mismo día. Por eso el
-workflow es idempotente por día:
+La copia diaria de **producción** se llama `prod/AAAA-MM-DD.sql.age` (fecha
+UTC del día del cron). Las copias de **staging** anteriores al cambio de clave
+están en la raíz del bucket (p. ej. `2026-12-22.sql.age`): son históricas, el
+workflow no las toca y se borrarán solas con el ciclo de vida de 90 días
+cuando expire su Bucket Lock (no intentes borrarlas antes). Una vez subida,
+Bucket Lock impide reemplazarla el mismo día. Por eso el workflow es
+idempotente por día y por clave:
 
-- Si la copia de hoy ya existe, no se sube nada, se borran los temporales y se
-  envía el ping al Heartbeat: relanzar el workflow el mismo día es seguro y
-  termina en verde.
-- Si no existe, se sube con la fecha comprobada.
+- Si la copia de hoy (`prod/AAAA-MM-DD.sql.age`) ya existe, no se sube nada, se
+  borran los temporales y se envía el ping al Heartbeat: relanzar el workflow
+  el mismo día es seguro y termina en verde.
+- Si no existe, se sube con la fecha comprobada en la misma clave `prod/…`.
 - Si dos ejecuciones coinciden y ambas ven que la copia no existe, la segunda
   subida falla con `ObjectLockedByBucketPolicy`: es una carrera rara, el job
   queda en rojo con ese mensaje y UptimeRobot no recibe ping en esa ejecución.
@@ -192,20 +201,21 @@ clave a GitHub ni a la nube.
 
 ```bash
 # Bucket con jurisdicción EU: usa https://<cuenta-r2>.eu.r2.cloudflarestorage.com
-aws s3 ls "s3://<bucket>/" \
+aws s3 ls "s3://<bucket>/prod/" \
   --endpoint-url "https://<cuenta-r2>.r2.cloudflarestorage.com"
 ```
 
-Debe aparecer `AAAA-MM-DD.sql.age` con la fecha de hoy (UTC) y un tamaño
+Debe aparecer `prod/AAAA-MM-DD.sql.age` con la fecha de hoy (UTC) y un tamaño
 razonable (no 0 bytes). El nombre usa la fecha UTC porque el cron corre a las
-03:00 UTC.
+03:00 UTC. Los objetos sueltos en la raíz del bucket (`AAAA-MM-DD.sql.age`) son
+copias antiguas de staging: no son la copia de producción.
 
 ### 2. Descifrarla y comprobarla
 
 ```bash
 # Descarga la copia del día (cambia la fecha si hace falta)
 # Bucket con jurisdicción EU: --endpoint-url "https://<cuenta-r2>.eu.r2.cloudflarestorage.com"
-aws s3 cp "s3://<bucket>/AAAA-MM-DD.sql.age" "./copia.sql.age" \
+aws s3 cp "s3://<bucket>/prod/AAAA-MM-DD.sql.age" "./copia.sql.age" \
   --endpoint-url "https://<cuenta-r2>.r2.cloudflarestorage.com"
 
 # Descifra con la clave privada (ruta solo de tu equipo)
@@ -260,7 +270,8 @@ Si has restaurado en staging, sigue `docs/runbooks/restauracion.md`.
      ambos secretos.
    Si la subida falla con **`An error occurred (ObjectLockedByBucketPolicy)
    when calling the PutObject operation: The object is locked by the bucket
-   policy`** en «Subir a R2», la clave de hoy (`AAAA-MM-DD.sql.age`) ya existe
+   policy`** en «Subir a R2», la clave de hoy (`prod/AAAA-MM-DD.sql.age`) ya
+   existe
    en el bucket y Bucket Lock la protege: no se puede sobrescribir. Suele ser
    una carrera con otra ejecución del mismo día (o una copia del día ya
    subida). **No intentes borrar ni reemplazar la copia** (Bucket Lock lo
