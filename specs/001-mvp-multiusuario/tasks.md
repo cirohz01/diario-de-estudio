@@ -30,7 +30,7 @@
 | T9 — Seguridad, accesibilidad y E2E | Hecha el 2026-12-13 |
 | T9 — Correcciones tras la validación (tanda 2) | Hecha el 2026-12-13 |
 | T9 — Correcciones tras la 2.ª validación (vuelta extra) | Hecha el 2026-12-14 |
-| T10 — Despliegue y cierre | En curso (staging con correo real verificado y cuenta de prueba borrada el 2026-12-19; copia diaria en R2 e idempotencia con Bucket Lock el 2026-12-22; ensayo de restauración local con la copia cifrada de staging el 2026-12-22; Supabase `prod` `ohjchpjgjwphcqvfuyhc` con migraciones `0001`–`0005`, RLS y permisos verificados, config API/Auth y SMTP Resend aplicados, y plantillas en español aplicadas el 2026-12-22; Worker prod responde en workers.dev pero `estudiaza.win` no tiene DNS/Custom Domain y el `Origin: https://estudiaza.win` da 403 porque el `APP_URL` desplegado no coincide; pendientes DNS/dominio y `APP_URL`, ensayo con copia de prod, monitores, E2E staging, export mensual, coste y contacto) |
+| T10 — Despliegue y cierre | En curso (staging con correo real verificado y cuenta de prueba borrada el 2026-12-19; copia diaria en R2 e idempotencia con Bucket Lock el 2026-12-22; ensayo de restauración local con la copia cifrada de staging el 2026-12-22; Supabase `prod` `ohjchpjgjwphcqvfuyhc` con migraciones `0001`–`0005`, RLS y permisos verificados, config API/Auth y SMTP Resend aplicados, y plantillas en español aplicadas el 2026-12-22; **producción live en `https://estudiaza.win` verificada el 2026-12-22**: DNS A/AAAA, HTTPS forzado, `/api/salud` 200, rutas/CSP/cabeceras, CSRF y `APP_URL` correctos, tablas vacías y contadores borrados; pendientes: `SUPABASE_DB_URL`/`SALUD_URL` de GitHub Secrets a prod y lanzar copia/monitor, monitor HTTP de UptimeRobot a prod, ensayo con copia de prod, E2E staging, export mensual, coste y contacto) |
 
 ## Resumen
 
@@ -497,11 +497,20 @@
 - **Tablas de prod:** tras las pruebas siguen vacías (0 `auth.users`, 0 `usuarios`, 0 `sesiones_estudio`, 0 `objetivos`, 0 `limites`, 0 `recuperaciones`); contadores `login%`/`recuperar%` de `public.limites` y la fila de `public.recuperaciones` creadas por la prueba, borrados. `npm test` 238/238 y `npx astro check` 0 errores.
 
 - Pendiente:
-  - **Dominio de producción:** falta el Custom Domain `estudiaza.win` en el Worker `diario-de-estudio` (o su registro DNS): hoy el apex no tiene A/AAAA/CNAME y `www`, `auth` y `_dmarc` no resuelven como se espera. Revisar también que la variable `APP_URL` del Worker prod sea exactamente `https://estudiaza.win` (hoy `Origin: https://estudiaza.win` da 403) y repetir las verificaciones de rutas/cabeceras/CSRF en el dominio.
+  - **Copia y monitor de producción:** cambiar en GitHub Secrets `SUPABASE_DB_URL` (Session pooler de prod) y `SALUD_URL` (`https://estudiaza.win/api/salud`), y lanzar `backup.yml`/`monitor.yml` con `workflow_dispatch`.
+  - **Monitor HTTP de UptimeRobot** apuntando a `https://estudiaza.win/api/salud` cada 5 min (el Heartbeat de 26 h sigue igual).
   - Ensayo de restauración con una copia de producción (la de staging ya se ensayó en local el 2026-12-22; la restauración real irá a un proyecto staging vacío).
-  - Comprobar los monitores de UptimeRobot (Heartbeat 26 h y HTTP cada 5 min contra `/api/salud`) y el secret asociado; primera ejecución de `monitor.yml` si no consta.
   - E2E contra staging con `BASE_URL`, export manual mensual (procedimiento y recordatorio), revisión de coste (0 €/mes además del dominio) y sustituir el correo provisional de `src/lib/contacto.ts`.
-  - Validación del ADR §10 / spec §8 en el dominio de producción cuando resuelva.
+  - Validación del ADR §10 / spec §8 en `https://estudiaza.win` con dos usuarios reales (no se crean cuentas en esta verificación).
+
+**Producción live en `https://estudiaza.win` (2026-12-22)**
+
+- **DNS (DoH 1.1.1.1):** `estudiaza.win` A `104.21.29.248` y `172.67.150.20`, AAAA `2606:4700:3036::6815:1df8` y `2606:4700:3037::ac43:9614`; `www.estudiaza.win` A/AAAA NXDOMAIN (informativo). El usuario añadió el Custom Domain y corrigió `APP_URL` del Worker `diario-de-estudio`; redeploy aplicado.
+- **`/api/salud` → 200 `{"ok":true}`** en dos peticiones con `X-Request-Id` distintos (`e3410b04-…`, `a6da6477-…`); cabeceras: `Strict-Transport-Security: max-age=15552000; includeSubDomains`, `content-security-policy: frame-ancestors 'none'`, `x-content-type-options: nosniff`, `x-frame-options: DENY`, `referrer-policy: strict-origin-when-cross-origin`, `permissions-policy: camera=(), microphone=(), geolocation=()`, `cache-control: private, no-store`, `cross-origin-opener-policy: same-origin`.
+- **Rutas (HTTPS):** `/` → 302 `/entrar?sesion=caducada&volver=%2F`; `/entrar`, `/privacidad`, `/crear-cuenta`, `/recuperar` → 200 con CSP de hashes (`script-src 'self' 'sha256-…'`, `frame-ancestors 'none'`), HSTS, `Cache-Control: private, no-store`, `X-Request-Id`; `/no-existe` sin sesión → 302 `/entrar?sesion=caducada&volver=%2Fno-existe`. **HTTP en claro:** `http://estudiaza.win/`, `/api/salud` y `/api/diario` → 301 a `https://estudiaza.win/…` (no 200).
+- **CSRF/`APP_URL`:** `POST /api/auth/login` con `Origin: https://estudiaza.win` y `nadie@ejemplo.test`/`no-existe-1` → **401** `{"ok":false,"mensaje":"El email o la contraseña no son correctos."}`; con `Origin: https://evil.example` → **403** «Origen no permitido.»; `GET /api/diario` sin cookie → **401** «Necesitas iniciar sesión.»; `POST /api/auth/recuperar` con `{"email":"nadie@ejemplo.test"}` y `Origin: https://estudiaza.win` → **200** genérico; con origen ajeno → 403.
+- **Limpieza en Supabase prod (`ohjchpjgjwphcqvfuyhc`):** borrados los contadores `login%` (incluida `login-ip:…`), `recuperar%` y la fila de `public.recuperaciones` de `nadie@ejemplo.test`; quedan 0 `auth.users`, 0 `usuarios`, 0 `sesiones_estudio`, 0 `objetivos`, 0 `recuperaciones` y 0 `limites`.
+- **Tests:** `npm test` 238/238 y `npx astro check` 0 errores, 0 avisos, 0 pistas.
 
 ---
 
