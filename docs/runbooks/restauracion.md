@@ -16,7 +16,13 @@ Requisitos:
 - Proyecto Supabase **staging** en la UE, separado de producción.
 - Copia `.age` descargada de R2.
 - Clave **privada** de `age` en tu equipo (nunca en el repositorio).
-- `psql` (cliente de PostgreSQL) y `age` instalados.
+- `psql` (cliente de PostgreSQL) y **age ≥ 1.4** instalados en tu equipo. La
+  clave del proyecto se generó con age 1.4 y es post-cuántica (`age1pq…`): el
+  paquete `age` de `apt` puede ser antiguo y fallar con `pq plugin: couldn't
+  start plugin: exec: "age-plugin-pq": executable file not found in $PATH`.
+  Usa el release oficial de GitHub (`v1.4.0`, el mismo que instala el
+  workflow de copias con `sha256` verificado) o superior, y ábrelo con la
+  clave privada correspondiente.
 
 ### 1. Descargar y descifrar
 
@@ -181,7 +187,9 @@ tablas.
 Limitaciones de este ensayo:
 
 - **Sin `age` local**, así que el descifrado real no se probó aquí; el
-  workflow de CI sí instala `age`.
+  workflow de CI instala **age 1.4.0** oficial (tarball fijado con `sha256`),
+  que soporta las claves post-cuánticas `age1pq…` de age 1.4. Para el ensayo
+  de restauración con copia cifrada hace falta age ≥ 1.4 en el equipo.
 - La base temporal no tiene GoTrue: se creó el esquema `auth` a mano y no se
   recreó el trigger `sincronizar_usuario`. En un proyecto Supabase alojado,
   `auth` ya existe y el paso 3 de la restauración es obligatorio.

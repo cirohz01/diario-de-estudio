@@ -126,10 +126,35 @@ jobs:
           console.log("Si el volcado falla con «password authentication failed», la contraseña recibida no coincide con la de la base: resetea la contraseña en Supabase, copia la cadena del Session pooler y actualiza el secret.");
           NODE
 
-      - name: Instalar age y el cliente de PostgreSQL
+      - name: Instalar el cliente de PostgreSQL
         run: |
           sudo apt-get update
-          sudo apt-get install -y age postgresql-client
+          sudo apt-get install -y postgresql-client
+
+      - name: Instalar age 1.4.0
+        run: |
+          set -euo pipefail
+          # age 1.4.0 (release oficial) admite las claves post-cuánticas (age1pq…)
+          # que genera age-keygen 1.4. El paquete `age` de apt puede ser antiguo
+          # y las interpreta como plugin `pq`, por eso se descarga el binario fijado.
+          URL="https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz"
+          SHA256="63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
+          curl -fsSL -o "$RUNNER_TEMP/age.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/age.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/age"
+          tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP/age" --strip-components=1
+          rm "$RUNNER_TEMP/age.tar.gz"
+          # El directorio lleva age, age-keygen y los plugins (age-plugin-pq, etc.):
+          # hay que añadirlo entero al PATH para que age encuentre su plugin PQ.
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
+
+      - name: Comprobar age
+        run: |
+          set -euo pipefail
+          age --version
+          command -v age
+          command -v age-keygen
+          command -v age-plugin-pq
 
       - name: Instalar la CLI de Supabase
         uses: supabase/setup-cli@v3

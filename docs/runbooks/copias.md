@@ -64,20 +64,29 @@ El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
    su longitud (nunca el valor). Falla si la URL no se puede parsear, si el
    protocolo no es `postgresql:`/`postgres:`, si el host no es de Supabase o
    si el usuario del pooler no es `postgres.<ref>`.
-2. Instala `age` y el cliente de PostgreSQL en el runner.
-3. Instala la CLI de Supabase con la acción oficial
+2. Instala el cliente de PostgreSQL (`postgresql-client`) con `apt`.
+3. Instala **age 1.4.0** desde el release oficial de GitHub
+   (`age-v1.4.0-linux-amd64.tar.gz`), verifica su `sha256`
+   (`63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd`),
+   lo extrae en `$RUNNER_TEMP/age` y añade ese directorio al `PATH`
+   (lleva `age`, `age-keygen` y los plugins, incluido `age-plugin-pq`). El
+   paso «Comprobar age» imprime `age --version` para ver que es 1.4.0. **No**
+   se usa el paquete `age` de `apt`: en Ubuntu puede ser una versión antigua
+   que no entiende las claves post-cuánticas `age1pq…` de age 1.4 (las
+   interpreta como un plugin `pq` que no encuentra).
+4. Instala la CLI de Supabase con la acción oficial
    `supabase/setup-cli@v3` y versión `^3.6` (CLI 3.x: `db dump --db-url`
    funciona; en v4 ese flag cambia) y comprueba `supabase --version`.
-4. Prueba la conexión con `psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -tAc "SELECT 1;"`
+5. Prueba la conexión con `psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -tAc "SELECT 1;"`
    (si la autenticación falla, el job para aquí con el error claro).
-5. Vuelca el esquema y los datos con `supabase db dump` (dos archivos) y los
+6. Vuelca el esquema y los datos con `supabase db dump` (dos archivos) y los
    junta en `copia.sql`.
-6. Comprueba que el archivo no está vacío y que contiene `CREATE TABLE` y
+7. Comprueba que el archivo no está vacío y que contiene `CREATE TABLE` y
    `COPY`.
-7. Cifra con `age -r "$AGE_RECIPIENT"` → `AAAA-MM-DD.sql.age`.
-8. Sube el `.age` a R2 con `aws s3 cp`.
-9. Borra los temporales con `if: always()`, incluso si algo falla.
-10. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
+8. Cifra con `age -r "$AGE_RECIPIENT"` → `AAAA-MM-DD.sql.age`.
+9. Sube el `.age` a R2 con `aws s3 cp`.
+10. Borra los temporales con `if: always()`, incluso si algo falla.
+11. Si la copia se subió bien, hace ping a la URL del monitor Heartbeat de
     UptimeRobot al final del job. Si algo falla, no hay ping.
 
 Si el workflow no corre o falla, a las 26 h sin ping UptimeRobot manda un
@@ -100,8 +109,17 @@ correo (el aviso de fallo lo da igualmente el Heartbeat al faltar el ping).
 
 ## Comprobar una copia a mano
 
-Necesitas las credenciales de R2 y la **clave privada** de `age` guardada
-fuera del repositorio. No la subas a GitHub ni a la nube.
+Necesitas las credenciales de R2, la **clave privada** de `age` guardada
+fuera del repositorio y **age ≥ 1.4** para descifrar (ver abajo). No subas la
+clave a GitHub ni a la nube.
+
+> **Versión de age:** en age 1.4 las claves que genera `age-keygen` son
+> post-cuánticas por defecto (`age1pq…`). El workflow instala **age 1.4.0**
+> oficial (tarball fijado con `sha256`); el paquete `age` de `apt` puede ser
+> anterior y fallar con `failed to wrap key for recipient #0: pq plugin:
+> couldn't start plugin: exec: "age-plugin-pq": executable file not found in
+> $PATH`. Para descifrar en tu equipo usa también **age 1.4.0** (o superior)
+> del release oficial de GitHub, no el de `apt`.
 
 ### 1. ¿Existe la copia de hoy?
 
@@ -146,7 +164,11 @@ Si has restaurado en staging, sigue `docs/runbooks/restauracion.md`.
 1. **Mira la pestaña Actions** del repositorio: el paso que falló dice si fue
    la conexión, el volcado, `age` o la subida a R2.
 2. **Revisa los secretos**: que existan y que `AGE_RECIPIENT` sea una clave
-   pública válida.
+   pública válida (en age 1.4 empieza por `age1pq…`). Si el paso «Cifrar con
+   age» falla con `pq plugin: couldn't start plugin: exec: "age-plugin-pq"`,
+   es que se está usando un `age` antiguo (p. ej. el de `apt`) con una clave
+   post-cuántica: el workflow debe instalar **age 1.4.0** oficial y poner su
+   directorio en el `PATH` (lleva `age-plugin-pq`).
 3. **Relanza el workflow** con *Run workflow* (`workflow_dispatch`).
 4. **Si no hay copia nueva en 26 h**, habrá llegado el aviso del monitor
    Heartbeat de UptimeRobot. Genera una copia manual desde un equipo con acceso:
@@ -209,8 +231,10 @@ node scripts/copia.js
 - Si le pasas `--salida` dentro del proyecto, el script se niega.
 - Si no hay `age` o falta `AGE_RECIPIENT`, genera el `.sql` y avisa de qué
   falta; no falla en silencio.
-- En este equipo **no está instalado `age`** (comprobado en T8). El workflow de
-  CI sí lo instala. No se añade como dependencia npm.
+- En este equipo **no está instalado `age`** en el PATH (comprobado en T8); el
+  usuario generó su clave con age 1.4 en Windows. Para cifrar o descifrar aquí
+  hace falta **age ≥ 1.4** oficial (mismas claves `age1pq…`). El workflow
+  instala age 1.4.0 fijado con checksum. No se añade como dependencia npm.
 
 ---
 
