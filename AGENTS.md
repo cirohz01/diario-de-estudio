@@ -3,13 +3,14 @@
 Web personal multiusuario para registrar sesiones de estudio y mantener la racha. Producto privado: cada usuario ve solo sus datos. Proyecto didáctico: el código debe poder entenderlo alguien que empieza a programar.
 
 ## Fase actual
-- Fase 0 entregada: `docs/constitution.md` (v2), `docs/product-brief.md` y `specs/001-mvp-multiusuario/spec.md` (aprobada el 2026-12-10).
-- ADR 001 aprobado: `docs/adr/001-arquitectura.md` (Supabase + Astro en Cloudflare Workers con Workers Builds + Resend + copias en R2; enmienda 2026-12-14, antes Cloudflare Pages). `plan.md` y `tasks.md` aprobados; **T1, T2 y T3 completadas** (base Astro, CI, esquema, RLS, límites, seed y auth con sesión de 30 días). No hay cuentas creadas. La interfaz del diario llega en T5–T6.
+- **T1–T10 completadas (2026-12-25).** MVP multiusuario desplegado: producción en `https://estudiaza.win` (Worker `diario-de-estudio`, Supabase `ohjchpjgjwphcqvfuyhc`, Fráncfort) y staging en `https://staging.estudiaza.win` (Worker `diario-de-estudio-staging`, Supabase `ejnvrfwhtewkfijveiap`, Fráncfort, seed ficticio Ana/Bruno), con Cloudflare Workers (Workers Builds), Resend como SMTP de Auth, copias diarias cifradas en R2 (`prod/AAAA-MM-DD.sql.age`, Bucket Lock 89 d y lifecycle 90 d) y UptimeRobot (Heartbeat de 26 h y HTTP a `/api/salud` cada 5 min). Runbooks en `docs/runbooks/`; sin repositorio de secretos.
+- Producción aún sin cuentas reales (tablas vacías): «producción en uso» y los pendientes aceptados de T10 (ensayo con copia de prod 2027-03-22, primer export 2027-01-01, revisión de coste 2027-03-22, DMARC, DPA, Safari/WebKit) están en `specs/001-mvp-multiusuario/tasks.md`.
+- Fase 0 entregada: `docs/constitution.md` (v2), `docs/product-brief.md`, `specs/001-mvp-multiusuario/spec.md` (aprobada el 2026-12-10) y ADR 001 (`docs/adr/001-arquitectura.md`; enmienda 2026-12-14: Cloudflare Workers con Workers Builds, no Pages).
 - Migración v1: manual y asistida (script + runbook); el autoimport desde la app es v1.1.
 - La app estática (`legacy/index.html`, `legacy/styles.css`, `legacy/app.js`) se conserva como referencia funcional y legado. Sus specs están en `specs/900-heat-map/` y `specs/901-objetivo-semanal/`.
 
 ## Stack y arquitectura
-- Aprobado en el ADR 001: Astro + TypeScript en Cloudflare Workers con Workers Builds (antes Cloudflare Pages; enmienda 2026-12-14), Supabase (Postgres + Auth + RLS), Resend y copias cifradas en R2.
+- Aprobado en el ADR 001: Astro + TypeScript en Cloudflare Workers con Workers Builds (no Cloudflare Pages; enmienda 2026-12-14), Supabase (Postgres + Auth + RLS), Resend y copias cifradas en R2. Ramas: `main` = producción, `staging` = staging.
 - Principios fijos: auth de proveedor, servidor como autoridad, base de datos relacional, mínimo de dependencias, HTTPS y secretos fuera del repositorio.
 - Textos de la interfaz en español. Diseño limpio, responsive y accesible.
 - No crear cuentas en proveedores ni instalar dependencias sin aprobación.
@@ -46,10 +47,14 @@ Web personal multiusuario para registrar sesiones de estudio y mantener la racha
 - Si una regla se convierte en permanente, propón moverla a este archivo.
 
 ## Comandos
-- Tests de lógica pura y unitarios: `npm test` desde la raíz (90 del legado + 9 de auth y cookies).
-- Tests de API/RLS/sesiones: `npm run test:api` con Supabase local arrancado (26 casos).
-- Supabase local: `npx supabase start`, `npx supabase db reset`, `npx supabase stop`. Tras cambiar `config.jsonc` hay que parar y arrancar, no basta `db reset`.
-- Migración (cuando exista el script): `node scripts/importar.js --email ... --archivo ... --dry-run`.
+- Tests de lógica pura y unitarios: `npm test` desde la raíz (240 casos: 90 del legado + unitarios).
+- Tests de API/RLS/sesiones: `npm run test:api` con Supabase local arrancado (58 casos).
+- E2E local: `npm run test:e2e` con Supabase local y seed (Chromium + Firefox → 11 passed + 1 skipped; Firefox se instala con `npx playwright install firefox`).
+- E2E remoto (staging, solo lectura): `BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js` (solo `chromium`, 1 test, máx. 2 logins).
+- `npm audit`: 0 con los `overrides` de `svgo` (`css-select@7.0.0`, `css-what@8.1.0`); revisar al actualizar Astro.
+- Supabase local: `npx supabase start`, `npx supabase db reset`, `npx supabase stop`. Tras cambiar `config.jsonc` hay que parar y arrancar, no basta `db reset`. No usar `npm install -g supabase`: en Actions/CI usar `supabase/setup-cli@v3` (CLI `^3.6`).
+- Migración: `node scripts/importar.js --email ... --archivo ... --dry-run`.
+- Copia local: `node scripts/copia.js` (cifra con age ≥ 1.4 si hay `AGE_RECIPIENT`; nunca escribe dentro del repo).
 
 ## Reglas
 - Lee `docs/constitution.md` y la spec activa (`specs/001-mvp-multiusuario/`) antes de tocar código.
@@ -59,11 +64,14 @@ Web personal multiusuario para registrar sesiones de estudio y mantener la racha
 - Solo `service_role` ejecuta `consumir_limite` y la limpieza de sesiones; esa clave vive únicamente en el servidor.
 - Un archivo de migración es dato personal: no se commitea, no se loguea y se borra tras importarlo.
 - No metas secretos ni PII en logs, código o documentación.
+- `docs/runbooks/` son procedimientos operativos: actualízalos con hechos verificados y fechados, sin reescribir ni borrar su historial.
+- Copias en R2: no borrar copias antes de 90 días (Bucket Lock 89 d, lifecycle 90 d; el workflow es idempotente por día). Endpoint de bucket EU: `https://<cuenta>.eu.r2.cloudflarestorage.com` (sin `.eu.` da `AccessDenied`). El workflow instala age 1.4.0 oficial con `sha256` (claves `age1pq…`), nunca el `age` de `apt`.
+- Producción (`main`) solo se despliega tras validar en el Worker de staging.
 
 ## Verificación
 - Lógica pura: `node --test` en verde antes de avanzar.
-- Interfaz: Chrome DevTools, consola limpia, 375 px, 320 px, zoom 200 % y scroll del mapa.
+- Interfaz: Chrome DevTools, consola limpia, 375 px, 320 px, zoom 200 % y scroll del mapa; E2E local con Chromium y Firefox.
 - Autorización: prueba de que un usuario no puede leer ni escribir datos de otro en cada recurso.
 - Sin conexión: aviso visible, escritura deshabilitada y revalidación al volver.
 - Migración: `--dry-run`, importación en la cuenta correcta, reimportación sin duplicados y archivo borrado.
-- Copias: restauración trimestral en staging, documentada con fecha y resultado.
+- Copias: restauración trimestral en staging, documentada con fecha y resultado; próximo ensayo **2027-03-22** con copia de producción. Primer export mensual **2027-01-01** y revisión de coste **2027-03-22** (ver `docs/runbooks/`).

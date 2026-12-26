@@ -1,6 +1,7 @@
 // Configuración de Playwright para los tests E2E del Diario de Estudio.
-// En local se ejecuta contra `astro dev`; en staging basta con definir BASE_URL
-// (por ejemplo `BASE_URL=https://staging... npm run test:e2e`).
+// En local se ejecuta contra `astro dev`; en staging, definir BASE_URL y
+// lanzar solo el humo de solo lectura: `BASE_URL=https://staging.estudiaza.win
+// E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js`.
 
 import { defineConfig, devices } from "@playwright/test";
 

@@ -71,6 +71,11 @@ tercero: la respuesta es la misma que si no existiera.
 No se conservan datos personales «por si acaso». Si algo no está en esta
 tabla, no se guarda.
 
+**Encargados del tratamiento (DPA):** Supabase, Cloudflare y Resend ofrecen un
+acuerdo de tratamiento de datos (DPA) en sus términos; estado (2026-12-25):
+pendiente de que la persona responsable los archive/acepte (no consta que estén
+firmados).
+
 ---
 
 ## 5. Cómo se entrega la copia (acceso y portabilidad)
@@ -154,3 +159,11 @@ solicitud, contenido de sus sesiones o cualquier captura del correo.
   de Datos, si está en España).
 - Si el fallo implica una brecha de seguridad (por ejemplo, datos visibles
   para otra cuenta), se sigue el proceso de incidentes y se documenta aparte.
+
+---
+
+## Enlaces
+
+- Copias y export de datos: [`copias.md`](copias.md)
+- Restauración: [`restauracion.md`](restauracion.md)
+- Despliegue: [`despliegue.md`](despliegue.md)

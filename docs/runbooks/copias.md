@@ -57,8 +57,11 @@ El workflow valida todo esto (sin mostrar los valores, solo longitudes) en el
 paso «Comprobar la configuración de R2 (sin mostrar secretos)» antes de «Subir
 a R2».
 
-Además, en T10 hay que crear el bucket privado con ciclo de vida de 90 días en
-el panel de R2 y el monitor Heartbeat de UptimeRobot (ver abajo).
+El bucket privado `diario-de-estudio-copias` (jurisdicción EU) con lifecycle de
+90 días y Bucket Lock de 89 días ya está creado en el panel de R2, y el monitor
+Heartbeat de UptimeRobot también (creado por el usuario; la fecha no consta). Las
+copias de producción se guardan en `prod/AAAA-MM-DD.sql.age`. Procedimiento de
+creación, por si hay que repetirlo, abajo.
 
 ### Crear el monitor Heartbeat (dead-man's switch)
 
@@ -73,7 +76,9 @@ En UptimeRobot (plan gratuito), **Monitor → Add New Monitor**:
   (prueba el envío desde el propio panel con *Send Test Notification*).
 
 El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
-**otra cosa distinta** y se configura aparte (ver `pausa.md` y `despliegue.md`).
+**otra cosa distinta** y se configura aparte (ver `pausa.md` y `despliegue.md`);
+el de producción apunta a `https://estudiaza.win/api/salud` (creado por el
+usuario; la fecha no consta).
 
 ### Cómo funciona el workflow
 
@@ -170,6 +175,11 @@ ciclo de vida se encarga automáticamente cuando el bloqueo ya ha expirado.
 
 ### Probar el aviso del Heartbeat
 
+> **Estado (2026-12-25): pendiente de registrar.** No consta que se haya hecho
+> la prueba de notificación (ni la del Heartbeat ni la del monitor HTTP) en
+> UptimeRobot; cuando se haga, anotar aquí fecha y resultado, sin datos
+> personales.
+
 1. Comprueba que el correo de contacto tiene las notificaciones activas en
    UptimeRobot (*Send Test Notification*).
 2. Fuerza un ciclo de alerta: en el monitor Heartbeat, baja temporalmente el
@@ -200,9 +210,9 @@ clave a GitHub ni a la nube.
 ### 1. ¿Existe la copia de hoy?
 
 ```bash
-# Bucket con jurisdicción EU: usa https://<cuenta-r2>.eu.r2.cloudflarestorage.com
+# Bucket con jurisdicción EU: el endpoint lleva .eu.
 aws s3 ls "s3://<bucket>/prod/" \
-  --endpoint-url "https://<cuenta-r2>.r2.cloudflarestorage.com"
+  --endpoint-url "https://<cuenta-r2>.eu.r2.cloudflarestorage.com"
 ```
 
 Debe aparecer `prod/AAAA-MM-DD.sql.age` con la fecha de hoy (UTC) y un tamaño
@@ -216,7 +226,7 @@ copias antiguas de staging: no son la copia de producción.
 # Descarga la copia del día (cambia la fecha si hace falta)
 # Bucket con jurisdicción EU: --endpoint-url "https://<cuenta-r2>.eu.r2.cloudflarestorage.com"
 aws s3 cp "s3://<bucket>/prod/AAAA-MM-DD.sql.age" "./copia.sql.age" \
-  --endpoint-url "https://<cuenta-r2>.r2.cloudflarestorage.com"
+  --endpoint-url "https://<cuenta-r2>.eu.r2.cloudflarestorage.com"
 
 # Descifra con la clave privada (ruta solo de tu equipo)
 age -d -i "C:\ruta\clave-privada-age.txt" -o "copia.sql" "copia.sql.age"
@@ -490,5 +500,5 @@ sesiones o capturas del export.
 
 - Restauración y ensayo trimestral: [`restauracion.md`](restauracion.md)
 - Proyecto pausado: [`pausa.md`](pausa.md)
-- Despliegue previsto (T10): [`despliegue.md`](despliegue.md)
+- Despliegue: [`despliegue.md`](despliegue.md)
 - Migración manual: [`migracion.md`](migracion.md)

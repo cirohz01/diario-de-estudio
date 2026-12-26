@@ -30,10 +30,11 @@ npm run dev
 | `npm run build` | Compila el sitio |
 | `npm run preview` | Sirve la compilación |
 | `npm run check` | Comprueba tipos y plantillas |
-| `npm test` | Tests del legado y unitarios |
+| `npm test` | Tests del legado y unitarios (240) |
 | `npm run test:legacy` | Tests de la lógica del legado |
 | `npm run test:unit` | Validación de auth y rutas |
-| `npm run test:api` | Esquema, RLS, límites y sesiones contra Supabase local |
+| `npm run test:api` | Esquema, RLS, límites y sesiones contra Supabase local (58) |
+| `npm run test:e2e` | E2E con Playwright en local: Chromium + Firefox (11 + 1 skipped) |
 
 ## Supabase local
 
@@ -61,16 +62,17 @@ Los datos del seed son ficticios y no deben usarse en producción.
 ## Entornos y despliegue
 
 - **Local:** `npm run dev` con Supabase local y datos del seed.
-- **Staging:** preview de Cloudflare Workers (rama `staging`, Workers Builds) en `https://staging.estudiaza.win` con proyecto Supabase `staging` (UE) y datos ficticios; nunca recibe una copia de producción.
-- **Producción:** Cloudflare Workers (rama `main`, Workers Builds) en `estudiaza.win` con proyecto Supabase `prod` (UE, Fráncfort), tras aprobación manual.
+- **Staging:** preview de Cloudflare Workers (rama `staging`, Workers Builds) en `https://staging.estudiaza.win` con proyecto Supabase `staging` (`ejnvrfwhtewkfijveiap`, Fráncfort) y datos ficticios; nunca recibe una copia de producción.
+- **Producción:** Cloudflare Workers (rama `main`, Workers Builds) en `https://estudiaza.win` con proyecto Supabase `prod` (`ohjchpjgjwphcqvfuyhc`, Fráncfort) y SMTP de Resend.
+- **T10 completada (2026-12-25):** dominio `estudiaza.win`, copias diarias cifradas en R2 (`prod/AAAA-MM-DD.sql.age`), y monitorización con UptimeRobot (Heartbeat de 26 h y HTTP a `/api/salud` cada 5 min). El contacto de privacidad es `privacidad@estudiaza.win`.
 
-El E2E puede apuntarse a staging sin arrancar servidor local:
+El humo E2E de solo lectura se apunta a staging sin arrancar servidor local:
 
 ```bash
-BASE_URL=https://staging.estudiaza.win npm run test:e2e
+BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js
 ```
 
-Variables por entorno, migraciones y lista de comprobación en [`docs/runbooks/despliegue.md`](docs/runbooks/despliegue.md). T10 en curso, pendiente de validación final: producción y staging desplegados en `https://estudiaza.win` y `https://staging.estudiaza.win`, con copia diaria y monitores en verde; el contacto de privacidad es `privacidad@estudiaza.win`.
+Variables por entorno, migraciones, lista de comprobación y rollback en [`docs/runbooks/despliegue.md`](docs/runbooks/despliegue.md); copias en [`docs/runbooks/copias.md`](docs/runbooks/copias.md), restauración en [`docs/runbooks/restauracion.md`](docs/runbooks/restauracion.md) y pausa en [`docs/runbooks/pausa.md`](docs/runbooks/pausa.md).
 
 ## Estructura
 

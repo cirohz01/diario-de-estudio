@@ -1,20 +1,21 @@
-# Runbook — Despliegue (T10)
+# Runbook — Despliegue (entornos reales)
 
-> **Estado (2026-12-22): T10 en curso, pendiente de validación final.**
-> Producción **live** en `https://estudiaza.win` (Worker `diario-de-estudio`,
+> **Estado (2026-12-25): T10 ejecutada y cerrada; este es el runbook operativo
+> de los entornos reales.**
+> Producción live en `https://estudiaza.win` (Worker `diario-de-estudio`,
 > Supabase `prod` `ohjchpjgjwphcqvfuyhc`, migraciones `0001`–`0005`, SMTP de
 > Resend y plantillas en español, DNS A/AAAA, HTTPS forzado y `APP_URL`
-> correcto); staging en `https://staging.estudiaza.win` con seed ficticio.
-> Copia diaria de producción en R2 en verde (`prod/AAAA-MM-DD.sql.age`),
-> monitor diario en verde y ensayo local de restauración con copia de staging
-> hecho; E2E local (8/8) y humo E2E remoto en staging en verde. Contacto de
-> privacidad real (`privacidad@estudiaza.win`), export mensual documentado
-> (primer export 2027-01-01) y revisión de coste hecha (ver «Revisión de
-> coste»). **Pendientes:** confirmar que el reenvío de
-> `privacidad@estudiaza.win` funciona (persona responsable), monitor HTTP de
-> UptimeRobot apuntando a `https://estudiaza.win/api/salud`, ensayo con copia
-> de producción, validación final RF por RF y cierre. Lo pendiente se anota en
-> `specs/001-mvp-multiusuario/tasks.md`.
+> correcto, tablas vacías); staging en `https://staging.estudiaza.win`
+> (Worker `diario-de-estudio-staging`, Supabase `staging`
+> `ejnvrfwhtewkfijveiap`, seed ficticio Ana/Bruno). Copias diarias cifradas en
+> R2 (`prod/AAAA-MM-DD.sql.age`, Bucket Lock 89 días, lifecycle 90 días) en
+> verde; monitor diario en verde; UptimeRobot con Heartbeat de 26 h y monitor
+> HTTP de producción a `https://estudiaza.win/api/salud` cada 5 minutos.
+> E2E local 11 passed + 1 skipped (Chromium + Firefox) y humo E2E remoto en
+> staging 1 passed. Contacto de privacidad real (`privacidad@estudiaza.win`),
+> export mensual documentado (primer export 2027-01-01) y revisión de coste
+> hecha (ver «Revisión de coste»). Pendientes aceptados y fechas en «Cierre de
+> T10 (2026-12-25)» y `specs/001-mvp-multiusuario/tasks.md`.
 
 Objetivo: producción en el dominio propio, con staging separado, copias
 activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
@@ -26,26 +27,31 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
 | Entorno | App | Base | Datos |
 |---|---|---|---|
 | Local | `astro dev` | Supabase CLI + Docker | Ficticios (`seed.sql`) |
-| Staging | Preview de Cloudflare Workers (rama `staging`, Workers Builds) | Proyecto Supabase `staging` (UE) | Ficticios |
-| Producción | Cloudflare Workers (rama `main`, `estudiaza.win`) | Proyecto Supabase `prod` (UE) | Reales |
+| Staging | Preview de Cloudflare Workers (rama `staging`, Workers Builds) | Proyecto Supabase `staging` (`ejnvrfwhtewkfijveiap`, Fráncfort) | Ficticios |
+| Producción | Cloudflare Workers (rama `main`, `estudiaza.win`) | Proyecto Supabase `prod` (`ohjchpjgjwphcqvfuyhc`, Fráncfort) | Reales |
 
 - Staging **nunca** recibe una copia de producción.
 - Producción se despliega tras aprobación manual: solo se hace push/merge a
   `main` después de validar en staging.
-- Región de Supabase: UE (Frankfurt o París; se decide en T10).
+- Región de Supabase: **Fráncfort (`eu-central-1`)**, decidida y usada en los
+  dos proyectos.
+- Dominios: `https://estudiaza.win` (producción), `https://staging.estudiaza.win`
+  (staging) y `auth.estudiaza.win` (remitente de Resend).
 
 ---
 
 ## Orden del despliegue
 
 1. **Crear cuentas** gratuitas con aprobación: Supabase, Cloudflare, Resend.
-2. **Dominio y DNS** en Cloudflare: `<dominio>` para la app y
-   `auth.<dominio>` para el remitente de Resend.
-3. **Proyecto Supabase staging** (UE):
-   - Aplicar migraciones `0001`–`0004`.
+   *(Hecho; se añadieron R2 y UptimeRobot, ambos gratuitos.)*
+2. **Dominio y DNS** en Cloudflare: `estudiaza.win` para la app y
+   `auth.estudiaza.win` para el remitente de Resend.
+3. **Proyecto Supabase staging** (UE, `ejnvrfwhtewkfijveiap`):
+   - Aplicar migraciones `0001`–`0005` (la `0005` da permisos a `service_role`).
    - Verificar RLS y la matriz de dos usuarios.
-   - Configurar `api.max_rows = 100000`.
-4. **Proyecto Supabase prod** (UE): mismas migraciones y verificaciones.
+   - Configurar `api.max_rows = 100000` y el resto de la config remota.
+4. **Proyecto Supabase prod** (UE, `ohjchpjgjwphcqvfuyhc`): mismas migraciones y
+   verificaciones (sin `seed.sql`).
 5. **Cloudflare Workers (Workers Builds)** — dos Workers con el mismo repo:
    - **En el repositorio (ya versionado, sin secretos):** `wrangler.jsonc`
      define `name: "diario-de-estudio"`, `compatibility_date`,
@@ -114,10 +120,15 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
      una puerta dura, proteger `main` en GitHub para exigir PR revisada) y se
      añaden los secretos del Worker de producción.
 6. **Resend**:
-   - Configurar SMTP en Supabase Auth (staging y prod).
-   - Remitente `no-reply@auth.<dominio>`.
-   - SPF, DKIM y DMARC en Cloudflare DNS.
-   - Probar verificación y recuperación en Gmail y Outlook.
+   - Configurar SMTP en Supabase Auth (staging y prod). *(Hecho.)*
+   - Remitente `no-reply@auth.estudiaza.win`. *(Hecho.)*
+   - SPF, DKIM y DMARC en Cloudflare DNS. *(SPF vía CNAME `send.auth.estudiaza.win`
+     y DKIM `resend._domainkey.auth.estudiaza.win` publicados y comprobados por
+     DoH el 2026-12-25; **DMARC pendiente**: crear TXT `_dmarc.estudiaza.win`
+     con `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`.)*
+   - Probar verificación y recuperación en Gmail y Outlook. *(Verificación y
+     recuperación probadas con correo real en staging el 2026-12-19; prueba en
+     Outlook no consta.)*
 7. **Copias y alertas**:
    - Crear bucket privado en R2 (**jurisdicción EU**) con estas reglas
      habilitadas:
@@ -129,14 +140,19 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
      - **Default Multipart Abort Rule** activada.
      El workflow es idempotente por día: si la copia de hoy ya existe, no la
      sobrescribe (Bucket Lock) y termina en verde (ver `copias.md`).
-   - Crear los secretos de `backup.yml` y `monitor.yml` (ver `copias.md`).
-   - En UptimeRobot, crear dos monitores: el **Heartbeat** de la copia diaria
-     (intervalo 1 día, alerta pasadas 26 h, URL de ping en el secret
-     `UPTIMEROBOT_HEARTBEAT_URL`) y el **HTTP** cada 5 minutos apuntando a
-     `/api/salud`. Comprobar que llega el correo de alerta en ambos.
-   - Lanzar el workflow a mano y comprobar que sube la copia del día.
-8. **Ensayo de restauración en staging** y registro trimestral
-   (ver `restauracion.md`). Sin este paso, T10 no se cierra.
+   - Crear los secretos de `backup.yml` y `monitor.yml` (ver `copias.md`);
+     `SUPABASE_DB_URL` y `SALUD_URL` apuntan a producción.
+   - En UptimeRobot (hecho): **Heartbeat** de la copia diaria (intervalo
+     1 día, alerta pasadas 26 h, URL de ping en el secret
+     `UPTIMEROBOT_HEARTBEAT_URL`) y **HTTP** cada 5 minutos apuntando a
+     `https://estudiaza.win/api/salud`. Comprobar que llega el correo de
+     alerta en ambos (registro en `copias.md`; ver pendientes del cierre).
+   - Lanzar el workflow a mano y comprobar que sube la copia del día
+     (primera copia de producción: `prod/2026-12-22.sql.age`).
+8. **Ensayo de restauración** y registro trimestral (ver `restauracion.md`).
+   El ensayo local en Docker con copia de staging se hizo el 2026-12-22; el
+   ensayo con copia de producción y en un proyecto Supabase alojado queda para
+   el **2027-03-22**.
 9. **Pruebas finales**: E2E de T9 en local y humo de solo lectura en staging
    (`tests/e2e/remoto.spec.js`), accesibilidad, límites y `/api/salud` caído →
    alerta.
@@ -210,15 +226,22 @@ opciones en remoto. En la CLI 3.6 existen `npx supabase config diff --remote`
 confirmación), pero no hay que empujar la config local tal cual porque tiene
 `site_url` y redirecciones de `localhost`.
 
-Valores que hay que ajustar en staging y en producción (dashboard o config por
-entorno):
+Valores aplicados en **staging y producción** (hecho; ya no están en los
+valores por defecto):
 
-- API: `max_rows = 100000` (en staging está en 1000).
-- Auth: `site_url` y URLs de redirección del dominio; plantillas de correo en
-  español; `otp_expiry`, `otp_length` y `max_frequency` (en staging están con
-  los valores por defecto: 3600 s, 8 y 1 min); SMTP de Resend.
+- API: `max_rows = 100000`.
+- Auth: `site_url` y URLs de redirección del dominio (`https://estudiaza.win`
+  y `https://estudiaza.win/**` en prod; `https://staging.estudiaza.win` y
+  `https://staging.estudiaza.win/**` en staging); plantillas de correo en
+  español (`confirmation` y `recovery`, en `supabase/templates/`);
+  `otp_expiry = 86400`, `otp_length = 6`, `max_frequency = 1s`; SMTP de
+  Resend (`no-reply@auth.estudiaza.win`, `smtp.resend.com:465`).
 - No hay que tocar `pg_cron`: la migración `0004` lo instala y programa
-  `limpiar-sesiones` a las 03:17 UTC; verificado en staging con el plan Free.
+  `limpiar-sesiones` a las 03:17 UTC; verificado en staging y en prod con el
+  plan Free.
+- La config remota se empuja con un config temporal fuera del repo y
+  `--remote=<ref>` (ver `tasks.md`, T10); no empujar nunca el config local tal
+  cual.
 
 ---
 
@@ -259,37 +282,61 @@ entorno):
 
 ## Lista de comprobación antes de producción
 
-- [x] Staging y prod en la UE, con RLS verificada en ambos.
-- [x] Migraciones aplicadas y `api.max_rows = 100000`.
+- [x] Staging y prod en la UE (Fráncfort), con RLS verificada en ambos
+      (2026-12-16 staging, 2026-12-22 prod).
+- [x] Migraciones `0001`–`0005` aplicadas y `api.max_rows = 100000` en ambos
+      (2026-12-16 staging, 2026-12-22 prod).
 - [x] Workers Builds conectados: `diario-de-estudio` (rama `main`) y
       `diario-de-estudio-staging` (rama `staging`, build variable
       `CLOUDFLARE_ENV=staging`), con dominios `estudiaza.win` y
-      `staging.estudiaza.win`.
+      `staging.estudiaza.win` (2026-12-16 / 2026-12-22).
 - [x] `APP_URL` correcto en `wrangler.jsonc` y secretos de Supabase
       (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`)
       creados como Secret en cada Worker; nada de secretos en el repositorio.
 - [x] Bucket R2 privado (EU), ciclo de vida de 90 días, Bucket Lock de 89
-      días y copia diaria de producción subida (`prod/AAAA-MM-DD.sql.age`).
-- [ ] Monitores de UptimeRobot: Heartbeat de la copia diaria en verde;
-      **falta** el monitor HTTP de producción apuntando a
-      `https://estudiaza.win/api/salud` cada 5 min y probar la alerta de caída.
+      días y copia diaria de producción subida (`prod/2026-12-22.sql.age`,
+      2026-12-22). `SUPABASE_DB_URL` y `SALUD_URL` de GitHub Secrets apuntan a
+      producción; `backup.yml` y `monitor.yml` en verde (2026-12-22).
+- [x] Monitores de UptimeRobot creados (confirmado por el usuario): Heartbeat
+      de la copia diaria (26 h, en verde con el ping del workflow) y monitor
+      HTTP de producción a `https://estudiaza.win/api/salud` cada 5 min.
       Secret `UPTIMEROBOT_HEARTBEAT_URL` configurado.
-- [x] `/api/salud` responde 200 en staging y producción.
-- [ ] Restauración: ensayo local con copia de staging hecho (2026-12-22); falta
-      el ensayo con una **copia de producción** y la restauración en un
-      proyecto staging vacío. Próximo ensayo trimestral: 2027-03-22.
-- [x] E2E, accesibilidad y límites en verde (T9): en local `npm run test:e2e`
-      con Chromium (8 tests + 1 saltado) y Firefox (accesibilidad y responsive,
-      3 tests) → 11 passed + 1 skipped; en staging, humo de solo lectura con
-      `BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js`
-      (no arranca servidor ni toca la base local; los flujos de correo con
-      enlace solo se automatizan en local con Mailpit y en staging se probaron
-      a mano con un buzón real).
-- [ ] SPF, DKIM y DMARC correctos; correos probados en Gmail y Outlook.
+- [ ] Probar que llegan los avisos de UptimeRobot (Heartbeat y HTTP): no
+      consta registro de la prueba de notificación (ver `copias.md`).
+- [x] `/api/salud` responde 200 en staging y producción (2026-12-16 y
+      2026-12-22).
+- [x] HTTPS forzado, CSP con hashes, HSTS, CSRF y `APP_URL` correctos en
+      producción (2026-12-22; `http://estudiaza.win/...` → 301 a HTTPS).
+- [ ] Restauración: ensayo **local en Docker** con la copia de staging hecho
+      el 2026-12-22 (no en un proyecto Supabase alojado). Falta el ensayo con
+      una **copia de producción** en un proyecto alojado, programado para el
+      **2027-03-22**.
+- [x] E2E, accesibilidad y límites en verde: en local `npm run test:e2e` con
+      Chromium (8 tests + 1 saltado) y Firefox (accesibilidad y responsive,
+      3 tests) → 11 passed + 1 skipped (2026-12-25); en staging, humo de solo
+      lectura con `BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js`
+      → 1 passed (2026-12-22; no arranca servidor ni toca la base local; los
+      flujos de correo con enlace solo se automatizan en local con Mailpit y
+      en staging se probaron a mano con un buzón real).
+- [x] SPF (CNAME `send.auth.estudiaza.win` → `send.forge.rmta.net`, SPF vía
+      `include:_spf.forge.rmta.net`) y DKIM (`resend._domainkey.auth.estudiaza.win`)
+      publicados; comprobado por DoH el 2026-12-25. Correo real de
+      verificación y recuperación probado en staging (2026-12-19) y reenvío
+      de `privacidad@estudiaza.win` confirmado por el usuario (2026-12-22).
+- [ ] DMARC: `_dmarc.estudiaza.win` no existe en DNS (DoH 2026-12-25, NXDOMAIN).
+      Publicar TXT `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`.
+- [ ] Correos probados en Gmail **y Outlook**: no consta prueba en Outlook
+      (solo prueba real en staging con el buzón del usuario).
 - [x] Export manual mensual documentado y recordatorio anotado en `copias.md`
       (calendario el día 1 de cada mes; primer export 2027-01-01; aún sin
       registro).
-- [x] Producción desplegada en `https://estudiaza.win` (2026-12-22).
+- [x] Export de datos de usuario y `derechos.md` §5 enlazados (2026-12-22).
+- [ ] DPA de proveedores (Supabase, Cloudflare, Resend): pendiente de que el
+      responsable los archive/acepte (ver `derechos.md`).
+- [x] Producción desplegada en `https://estudiaza.win` (2026-12-22) y T10
+      cerrada el 2026-12-25.
+- [ ] Producción en uso con cuentas reales: aún no hay usuarios reales
+      (tablas vacías el 2026-12-22).
 
 ---
 
@@ -333,10 +380,53 @@ gratuito:
 - **Hitos anotados:** primer export manual mensual el **2027-01-01**
   (recordatorio recurrente en el calendario el día 1 de cada mes; ver
   `copias.md`) y siguiente ensayo de restauración trimestral el **2027-03-22**
-  con una **copia de producción** (ver `restauracion.md`). Se registran con
-  fecha y resultado, sin datos personales.
+  con una **copia de producción** (y en un proyecto alojado, propuesto para esa
+  fecha; ver `restauracion.md`). Se registran con fecha y resultado, sin datos
+  personales.
 - Si algún servicio deja de ser gratuito o el coste supera lo previsto (solo
   el dominio), se para y se revisa antes de activar nada de pago (RNF-13).
+
+---
+
+## Cierre de T10 (2026-12-25)
+
+**Hecho:**
+
+- Dominio `estudiaza.win` en Cloudflare con HTTPS forzado; staging y producción
+  desplegados en Workers (Workers Builds) con Supabase en Fráncfort, migraciones
+  `0001`–`0005` y config remota aplicada (`max_rows 100000`, `otp_expiry 86400`,
+  `otp_length 6`, `max_frequency 1s`, `site_url` y redirecciones).
+- Resend (SMTP de Auth) y plantillas en español en staging y prod; SPF
+  (`send.auth.estudiaza.win`) y DKIM (`resend._domainkey.auth.estudiaza.win`)
+  publicados, comprobados por DoH el 2026-12-25.
+- Copias diarias cifradas en R2 (`prod/AAAA-MM-DD.sql.age`, bucket EU, Bucket
+  Lock 89 días, lifecycle 90 días), `backup.yml` y `monitor.yml` en verde,
+  `SUPABASE_DB_URL`/`SALUD_URL` apuntando a producción y copia
+  `prod/2026-12-22.sql.age` subida.
+- UptimeRobot: Heartbeat de 26 h y monitor HTTP de
+  `https://estudiaza.win/api/salud` cada 5 min (creados por el usuario; la
+  fecha de creación no consta, confirmados el 2026-12-25).
+- Ensayo de restauración **local en Docker** con la copia de staging
+  (2026-12-22; ver `restauracion.md`).
+- E2E local 11 passed + 1 skipped (Chromium + Firefox) y humo remoto en staging
+  1 passed; `npm test` 240/240, `npm run test:api` 58/58, `npx astro check` 0 y
+  `npm audit` 0 (overrides de `svgo`; ver `docs/seguridad/revision-t9.md`).
+- Contacto real `privacidad@estudiaza.win` (reenvío de Cloudflare Email Routing
+  confirmado por el usuario), export mensual/recordatorio, revisión de coste
+  (0 €/mes + dominio) y runbooks al día.
+
+**Pendiente aceptado:**
+
+- Ensayo de restauración con copia de **producción** y en un proyecto Supabase
+  alojado (propuesto para esa fecha): **2027-03-22**.
+- Primer export manual mensual: **2027-01-01**.
+- Próxima revisión de coste: **2027-03-22**.
+- DMARC: `_dmarc.estudiaza.win` no existe en DNS (DoH 2026-12-25, NXDOMAIN).
+  Publicar TXT `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`.
+- Prueba de las alertas de UptimeRobot (Heartbeat y HTTP): no consta registrada.
+- DPA de proveedores: pendiente de que el responsable los archive/acepte.
+- Prueba en Outlook y cobertura Safari/WebKit/iOS: no cubiertas (prueba manual).
+- Cuentas reales en producción («producción en uso»): las tablas están vacías.
 
 ---
 

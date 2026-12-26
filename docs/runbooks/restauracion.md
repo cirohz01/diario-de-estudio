@@ -9,11 +9,16 @@ cada trimestre. Cubre el RTO ≤ 24 h de RNF-6.
 
 ---
 
-## Restauración en staging (se hará en T10)
+## Restauración en un proyecto Supabase alojado (staging)
+
+> Este procedimiento es para un proyecto **alojado** (staging). El ensayo del
+> 2026-12-22 se hizo en local con Docker, no en un proyecto alojado (ver más
+> abajo); el primer ensayo con copia de **producción** en un proyecto alojado
+> está programado para el **2027-03-22**.
 
 Requisitos:
 
-- Proyecto Supabase **staging** en la UE, separado de producción.
+- Proyecto Supabase **staging** en la UE (Fráncfort), separado de producción.
 - Copia `.age` descargada de R2.
 - Clave **privada** de `age` en tu equipo (nunca en el repositorio).
 - `psql` (cliente de PostgreSQL) y **age ≥ 1.4** instalados en tu equipo. La
@@ -27,8 +32,9 @@ Requisitos:
 ### 1. Descargar y descifrar
 
 ```bash
+# Bucket con jurisdicción EU: el endpoint lleva .eu.
 aws s3 cp "s3://<bucket>/prod/AAAA-MM-DD.sql.age" "./copia.sql.age" \
-  --endpoint-url "https://<cuenta-r2>.r2.cloudflarestorage.com"
+  --endpoint-url "https://<cuenta-r2>.eu.r2.cloudflarestorage.com"
 
 age -d -i "C:\ruta\clave-privada-age.txt" -o "copia.sql" "copia.sql.age"
 ```
@@ -151,7 +157,11 @@ hasta restaurar una copia con éxito.
 
 | Fecha | Copia usada | Entorno | Resultado | Notas |
 |---|---|---|---|---|
-| 2026-12-22 | `2026-12-22.sql.age` | Base temporal local en Docker (copia de staging `ejnvrfwhtewkfijveiap`) | OK con salvedad local de `auth` | 2 usuarios, 13 sesiones, 1 objetivo, 2 `auth.users`, 7 políticas RLS; ver detalle abajo |
+| 2026-12-22 | `2026-12-22.sql.age` | Base temporal **local en Docker** (copia de staging `ejnvrfwhtewkfijveiap`, no proyecto alojado) | OK con salvedad local de `auth` | 2 usuarios, 13 sesiones, 1 objetivo, 2 `auth.users`, 7 políticas RLS; ver detalle abajo |
+
+- **Próximo ensayo: 2027-03-22**, con una copia de **producción**
+  (`prod/AAAA-MM-DD.sql.age`) y, si se confirma, en un proyecto Supabase
+  alojado (propuesto para esa fecha; el de 2026-12-22 fue local en Docker).
 
 ---
 
@@ -201,9 +211,11 @@ hasta restaurar una copia con éxito.
 - No se tocó el Supabase local, ni staging/producción remotos, ni R2. El
   volcado descifrado y el `.age` se borraron de Temp al terminar.
 
-**Limitación:** la copia es de staging y contiene el seed ficticio (Ana/Bruno);
-el ensayo con una copia de producción queda pendiente tras crear el proyecto
-`prod`, y la restauración real se hará en un proyecto staging vacío.
+**Limitación:** la copia es de staging con el seed ficticio (Ana/Bruno) y el
+ensayo fue **local en Docker**, no en un proyecto Supabase alojado. El ensayo
+con una copia de **producción** (y en un proyecto alojado, si se confirma) está
+programado para el **2027-03-22** (la restauración real se haría en un proyecto
+staging vacío).
 
 ### Comandos usados (bash en Windows; en PowerShell adapta `$TEMP`)
 
@@ -321,4 +333,4 @@ Limitaciones de este ensayo:
 
 - Copias y export mensual: [`copias.md`](copias.md)
 - Proyecto pausado: [`pausa.md`](pausa.md)
-- Despliegue previsto (T10): [`despliegue.md`](despliegue.md)
+- Despliegue: [`despliegue.md`](despliegue.md)

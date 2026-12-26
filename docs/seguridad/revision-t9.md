@@ -280,3 +280,64 @@ transitiva del adaptador de Astro). Las vulnerabilidades requieren documentos
 o selectores muy anidados que no se dan aquí. Revisar al actualizar Astro para
 retirar los `overrides` cuando la cadena oficial incorpore versiones
 corregidas.
+
+## Cierre de T10 (2026-12-25)
+
+Estado de los puntos de «§11. Pendiente para T10 / staging» tras el despliegue
+real (staging 2026-12-16, producción 2026-12-22). Informe histórico de arriba
+sin cambios.
+
+**Resueltos:**
+
+1. **CSP, HSTS y HTTPS reales:** HTTPS forzado en Cloudflare (`http://` → 301 a
+   `https://` en `/`, `/api/salud` y `/api/diario`). En producción
+   (`https://estudiaza.win`, 2026-12-22) `/api/salud` responde 200 con
+   `Strict-Transport-Security: max-age=15552000; includeSubDomains`,
+   `content-security-policy: frame-ancestors 'none'`, `nosniff`,
+   `x-frame-options: DENY`, `referrer-policy`, `permissions-policy` y
+   `cache-control: private, no-store`; las páginas (`/entrar`, `/privacidad`,
+   `/crear-cuenta`, `/recuperar`) llevan CSP con hashes; `Origin` ajeno → 403 y
+   `Origin: https://estudiaza.win` → 401 genérico (CSRF y `APP_URL` correctos).
+   Igual en staging (`https://staging.estudiaza.win`). **`Secure` en cookies:**
+   se aplica cuando la petición es `https:` (`src/lib/supabase/servidor.ts`),
+   cubierto por el test unitario `tests/unit/sesion-cookie.test.js` (en https,
+   `secure: true`) y el login real en staging por HTTPS (2026-12-19) funcionó
+   con esas cookies; no consta captura literal de `Set-Cookie` en producción.
+2. **`npm audit`:** a **0** con los `overrides` de `svgo` (`css-select@7.0.0`,
+   `css-what@8.1.0`), ver «Actualización 2026-12-25» arriba; revisar al
+   actualizar Astro.
+3. **Origen no expuesto / `CF-Connecting-IP`:** la app solo corre en Cloudflare
+   Workers (Workers Builds), sin servidor de origen propio al que saltarse el
+   proxy; las cabeceras de IP vienen de Cloudflare. Sin cambios de código.
+4. **Copias y alertas:** bucket R2 privado (`diario-de-estudio-copias`, EU,
+   endpoint `.eu.`), Object Lifecycle de 90 días y Bucket Lock de 89 días;
+   `backup.yml` sube `prod/AAAA-MM-DD.sql.age` cifrado con age 1.4.0 (idempotente
+   por día), en verde el 2026-12-22; `monitor.yml` (keep-alive diario) en verde;
+   Heartbeat de UptimeRobot (26 h) y monitor HTTP de producción a
+   `https://estudiaza.win/api/salud` creados por el usuario.
+5. **Cuentas de proveedor:** creadas con aprobación (Cloudflare, Supabase
+   staging y prod en Fráncfort, Resend, R2, UptimeRobot); secretos solo en
+   paneles y GitHub Secrets. Repositorio privado, sin secretos ni datos reales.
+6. **Restauración (parcial):** ensayo **local en Docker** con la copia cifrada
+   de staging (`2026-12-22.sql.age`, 2026-12-22): 0 errores tras preparar
+   `auth` con GoTrue v2.199.0, recuentos, RLS (7 políticas), aislamiento y
+   trigger `sincronizar_usuario` correctos (ver `docs/runbooks/restauracion.md`).
+7. **Contacto y derechos:** `privacidad@estudiaza.win` en código y `/privacidad`
+   (verificado en prod y staging el 2026-12-22), reenvío de Cloudflare Email
+   Routing confirmado; export de datos de usuario documentado en `copias.md` y
+   enlazado en `derechos.md` §5.
+
+**Pendientes aceptados:**
+
+- Ensayo de restauración con copia de **producción** y en un proyecto Supabase
+  alojado (propuesto): **2027-03-22**; primer export mensual **2027-01-01**;
+  próxima revisión de coste **2027-03-22**.
+- Prueba de las notificaciones de UptimeRobot (Heartbeat y HTTP): no consta
+  registrada.
+- DMARC: `_dmarc.estudiaza.win` no existe en DNS el 2026-12-25 (SPF vía
+  `send.auth.estudiaza.win` y DKIM `resend._domainkey.auth.estudiaza.win` sí
+  están publicados).
+- Prueba de correo en Outlook; Safari/WebKit/iOS sin cobertura E2E.
+- DPA de proveedores: pendiente de archivar/aceptar por el responsable.
+- Cuentas reales en producción (producción está vacía) y validación con dos
+  usuarios reales.
