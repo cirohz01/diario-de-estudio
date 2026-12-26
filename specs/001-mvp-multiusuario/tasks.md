@@ -560,6 +560,13 @@
   - Prueba de correo en Outlook y cobertura Safari/WebKit/iOS.
   - DPA de proveedores: pendiente de archivar/aceptar por el responsable.
 
+**Diagnóstico del alta real en producción (2026-12-25)**
+
+- **Síntoma:** `POST /api/auth/registro` en `https://estudiaza.win` con datos válidos responde **400** `{"ok":false,"mensaje":"No se ha podido completar la operación. Inténtalo de nuevo."}` (código de GoTrue `unexpected_failure` mapeado por `mensajeDeAuth`); tras 3 intentos, el 4.º es **429** «Demasiadas altas desde esta conexión. Inténtalo más tarde.» (límite `alta:<ip>` 3/h, que se consume aunque el alta falle). No queda ningún usuario en `auth.users` ni `public.usuarios`: GoTrue revierte el usuario si no puede enviar el correo.
+- **Causa:** llamada directa a `POST https://ohjchpjgjwphcqvfuyhc.supabase.co/auth/v1/signup?redirect_to=…/api/auth/verificar` → **500** `{"code":500,"error_code":"unexpected_failure","msg":"Error sending confirmation email"}`. En `npx supabase logs --remote --service auth` (03:43–04:02 UTC, intentos del usuario y de la prueba): `error: 535 "Authentication credentials invalid"` en `user_confirmation_requested`. El host `smtp.resend.com:465`, el usuario `resend` y el remitente `no-reply@auth.estudiaza.win` son correctos; la **contraseña SMTP** configurada en Supabase prod (API key de Resend) no es válida. Config de Auth (plantillas en español, `site_url`, `additional_redirect_urls`, `APP_URL`) y código de la app correctos; staging no afectado.
+- **Corrección pendiente (configuración, no aplicada):** en Supabase prod → Authentication → SMTP Settings, sustituir la contraseña por una API key válida de Resend (sin espacios/saltos de línea, con permiso de envío) y reintentar un alta real; si sigue, revisar que `auth.estudiaza.win` siga verificado en Resend.
+- **Limpieza:** contadores de prueba borrados (fila `alta:<IPv4>` eliminada; `alta:<IPv6>` reducida en 1 para conservar solo los intentos del usuario, contador 4 en ventana 03:43:27–04:43:27 UTC, así que conviene reintentar después de 04:43:27 UTC). Recuentos finales en prod: 0 `auth.users`, 0 `identities`, 0 `usuarios`, 0 `sesiones_estudio`, 0 `objetivos`, 0 `recuperaciones`, 1 fila en `limites`. Sin cambios de código.
+
 ---
 
 ## Riesgos de la ejecución
