@@ -229,7 +229,12 @@ entorno):
   (`http://127.0.0.1:54324`), aislamiento de dos usuarios, accesibilidad y
   responsive. Playwright arranca `astro dev` si no hay nada en el 4321 y lo para
   al terminar; `globalSetup`/`globalTeardown` limpian los límites y los datos
-  de prueba de la base local.
+  de prueba de la base local. En local hay dos proyectos: **Chromium** (toda la
+  suite: 8 tests) y **Firefox** (solo lectura: `accesibilidad.spec.js` y
+  `responsive.spec.js`, 3 tests); total **11 passed + 1 skipped** (~4,2 min).
+  Firefox se instala una vez con `npx playwright install firefox`. Edge comparte
+  motor con Chromium (no se ejecuta aparte); Safari/WebKit e iOS no están
+  cubiertos (decisión pendiente / prueba manual en dispositivo real).
 - **Staging (humo de solo lectura):**
 
   ```bash
@@ -237,7 +242,9 @@ entorno):
   ```
 
   Con `BASE_URL` definido no se arranca servidor ni se ejecutan los global
-  setup/teardown, y `entrar()` no conecta a PostgreSQL local. `remoto.spec.js`
+  setup/teardown, y `entrar()` no conecta a PostgreSQL local. En modo remoto
+  solo hay proyecto `chromium` (no se duplican logins ni ejecuciones en
+  staging). `remoto.spec.js`
   no crea sesiones ni cuentas: comprueba login de Ana y Bruno (2 logins, dentro
   del límite de 5/15 min por email e IP), diario y objetivo con barra,
   aislamiento entre usuarios, mapa por teclado, axe, «Este mes» y responsive a
@@ -271,8 +278,9 @@ entorno):
 - [ ] Restauración: ensayo local con copia de staging hecho (2026-12-22); falta
       el ensayo con una **copia de producción** y la restauración en un
       proyecto staging vacío. Próximo ensayo trimestral: 2027-03-22.
-- [x] E2E, accesibilidad y límites en verde (T9): en local `npm run test:e2e`;
-      en staging, humo de solo lectura con
+- [x] E2E, accesibilidad y límites en verde (T9): en local `npm run test:e2e`
+      con Chromium (8 tests + 1 saltado) y Firefox (accesibilidad y responsive,
+      3 tests) → 11 passed + 1 skipped; en staging, humo de solo lectura con
       `BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js`
       (no arranca servidor ni toca la base local; los flujos de correo con
       enlace solo se automatizan en local con Mailpit y en staging se probaron

@@ -2,7 +2,16 @@
 // En local se ejecuta contra `astro dev`; en staging basta con definir BASE_URL
 // (por ejemplo `BASE_URL=https://staging... npm run test:e2e`).
 
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
+
+// Navegadores de la suite local (RNF-11): Chromium ejecuta todo; Firefox
+// repite los specs de solo lectura (accesibilidad y responsive), que no
+// dependen de APIs exclusivas de Chromium. En remoto (staging) solo Chromium
+// para no duplicar inicios de sesión. Edge comparte motor con Chromium.
+const SPECS_FIREFOX = [
+  "**/accesibilidad.spec.js",
+  "**/responsive.spec.js",
+];
 
 // En Windows, Playwright para el servidor web con `taskkill`, que vive en
 // System32. Algunos entornos (Git Bash u otros con un PATH reducido) no lo
@@ -31,6 +40,16 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [["list"]],
+  projects: esRemoto
+    ? [{ name: "chromium" }]
+    : [
+        { name: "chromium" },
+        {
+          name: "firefox",
+          testMatch: SPECS_FIREFOX,
+          use: { ...devices["Desktop Firefox"] },
+        },
+      ],
   globalSetup: esRemoto ? undefined : "./tests/e2e/global-setup.js",
   globalTeardown: esRemoto ? undefined : "./tests/e2e/global-teardown.js",
   use: {

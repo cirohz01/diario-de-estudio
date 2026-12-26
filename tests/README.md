@@ -14,6 +14,7 @@ seed (`npx supabase db reset` si hace falta). Los tests hablan con Mailpit en
 `http://127.0.0.1:54324` y limpian lo que crean.
 
 ```bash
+npx playwright install chromium firefox   # navegadores (una vez)
 npm run test:e2e
 ```
 
@@ -32,6 +33,27 @@ tests escribe en la base y usa Mailpit. Con `BASE_URL` definido se considera
 modo remoto: Playwright no arranca nada, no ejecuta `globalSetup`/`globalTeardown`
 y `entrar()` no limpia los límites en PostgreSQL local. Además, los tests de
 escritura se saltan.
+
+En modo remoto (`BASE_URL`) solo se define el proyecto `chromium`, para no
+duplicar inicios de sesión en staging.
+
+### Navegadores (RNF-11)
+
+En local hay dos proyectos de Playwright con un solo worker:
+
+- **`chromium`**: ejecuta toda la suite (8 tests + `remoto.spec.js` saltado
+  sin `E2E_REMOTO`).
+- **`firefox`**: repite solo los specs de solo lectura
+  `accesibilidad.spec.js` (2 tests) y `responsive.spec.js` (1 test), sin APIs
+  exclusivas de Chromium. No ejecuta los de escritura ni Mailpit.
+
+Total local: **11 passed + 1 skipped** (~4,2 min; Chromium 8 + Firefox 3). Para
+lanzar solo un navegador: `npx playwright test --project=firefox` o
+`npx playwright test --project=chromium`.
+
+Cobertura: **Chromium y Firefox** en local. **Edge** comparte el motor de
+Chromium (no se ejecuta aparte). **Safari/WebKit e iOS no están cubiertos**
+(decisión pendiente; se revisará a mano en dispositivo real si se decide).
 
 ### Humo remoto (solo lectura)
 
