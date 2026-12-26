@@ -225,3 +225,58 @@ por SQL. Usuario y filas borrados al terminar.
   usar y tirar) y scripts de usar y tirar (borrados) para CSRF, cookies,
   errores, 429 y los 10 000 registros. La base quedó con 2 usuarios, 13
   sesiones y el objetivo de 300; `public.limites` vacía.
+
+## Actualización 2026-12-25 — auditoría npm a 0 con overrides
+
+Tras T9 aparecieron avisos nuevos en la cadena de `astro@7.5.0 → svgo@4.1.0 →
+css-select@6.0.0 → css-what@7.0.0` y `domutils@3.2.2`: **6 vulnerabilidades
+(4 moderadas, 2 altas)**. Las altas estaban en `domutils` (uso excesivo de CPU,
+cuadrático o desbordamiento de pila con documentos muy anidados) y las
+moderadas en `css-what` (delimitadores estructurales sin escapar, anidamiento
+profundo). No había versión parcheada de Astro 7.x ni de `svgo` 4.x, y
+`npm audit fix --force` proponía bajar a `astro@5.15.9` (ruptura no aprobada).
+
+Opciones evaluadas:
+
+- **B1 (elegida):** `overrides` de npm dentro de `svgo`:
+  `css-select: 7.0.0` y `css-what: 8.1.0`. `css-select` 7 arrastra
+  `css-what@8.1.0` y `domutils@4.1.2` de forma coherente (sin duplicados).
+- **B2 (alternativa):** `css-what: 8.1.0` y `domutils: 4.1.2` sueltos; se
+  descartó porque `css-select` 6 declara rangos antiguos (`^7.0.0` y `^3.2.2`)
+  y el árbol quedaría forzado contra sus dependencias declaradas.
+- **Cambiar Astro o `svgo`:** sin versión compatible que lo arregle.
+- **No actuar:** deja 2 vulnerabilidades altas en `npm audit --omit=dev`.
+
+Aplicado (solo `package.json` y `package-lock.json`; dependencias declaradas
+intactas):
+
+| Paquete (transitivo) | Antes | Después |
+|---|---|---|
+| `css-select` | 6.0.0 | **7.0.0** (override) |
+| `css-what` | 7.0.0 | **8.1.0** (override) |
+| `domutils` | 3.2.2 | **4.1.2** |
+| `boolbase` | 1.0.0 | 2.0.0 |
+| `dom-serializer` | 2.0.0 | 3.2.0 |
+| `domelementtype` | 2.3.0 | 3.0.0 |
+| `domhandler` | 5.0.3 | 6.0.1 |
+| `entities` | 4.5.0 | 9.0.0 |
+| `nth-check` | 2.1.1 | 3.0.1 |
+
+Resultado:
+
+- `npm ls css-select css-what domutils svgo`: árbol coherente, sin `invalid`
+  (`svgo@4.1.0` con `css-select@7.0.0 overridden`, `css-what@8.1.0`, y
+  `domutils@4.1.2`).
+- `npm audit --omit=dev --audit-level=high`: **0 vulnerabilidades** (exit 0);
+  `npm audit` completo: **0**.
+- Prueba de humo de `svgo.optimize()` con un SVG mínimo: salida válida
+  (`<svg …><path d="M0 0h10v10H0z"/></svg>`).
+- `npm test` 240/240, `npx astro check` 0 errores/avisos/pistas,
+  `npm run build` OK y `npm run test:e2e` local en verde (8 + 1 saltado).
+
+Riesgo práctico bajo: la app no procesa SVG de terceros ni usa `astro:assets`
+(y el build no recurre a `svgo` sobre SVG del proyecto; solo es dependencia
+transitiva del adaptador de Astro). Las vulnerabilidades requieren documentos
+o selectores muy anidados que no se dan aquí. Revisar al actualizar Astro para
+retirar los `overrides` cuando la cadena oficial incorpore versiones
+corregidas.
