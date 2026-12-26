@@ -567,6 +567,15 @@
 - **Corrección pendiente (configuración, no aplicada):** en Supabase prod → Authentication → SMTP Settings, sustituir la contraseña por una API key válida de Resend (sin espacios/saltos de línea, con permiso de envío) y reintentar un alta real; si sigue, revisar que `auth.estudiaza.win` siga verificado en Resend.
 - **Limpieza:** contadores de prueba borrados (fila `alta:<IPv4>` eliminada; `alta:<IPv6>` reducida en 1 para conservar solo los intentos del usuario, contador 4 en ventana 03:43:27–04:43:27 UTC, así que conviene reintentar después de 04:43:27 UTC). Recuentos finales en prod: 0 `auth.users`, 0 `identities`, 0 `usuarios`, 0 `sesiones_estudio`, 0 `objetivos`, 0 `recuperaciones`, 1 fila en `limites`. Sin cambios de código.
 
+**SMTP de producción corregido y alta verificada (2026-12-26)**
+
+- **Corrección:** el usuario sustituyó la contraseña SMTP de Supabase prod (Authentication → SMTP Settings) por una API key nueva de Resend, con el mismo host/puerto/usuario/remitente.
+- **Limpieza previa:** en `public.limites` de prod se borró la única fila `alta%` (la del contador 4 de la ventana anterior; 1 fila). `limites` quedó vacía antes de la prueba.
+- **Prueba de alta:** `POST /api/auth/registro` en `https://estudiaza.win` con `Origin: https://estudiaza.win` y un correo de prueba `@ejemplo.test` (contraseña válida, edad y privacidad aceptadas) → **200** `{"ok":true,"mensaje":"Si el email es válido, te hemos enviado un correo para confirmar la cuenta."}`.
+- **Estado intermedio:** 1 `auth.users` con `email_confirmed_at` nulo, 1 `public.usuarios` (trigger `sincronizar_usuario` OK), 0 `recuperaciones`.
+- **Logs de Auth (sin correos):** `user_confirmation_requested` con `status: 200` a las 04:46:42 UTC y sin `error`; los únicos `535 "Authentication credentials invalid"` de los logs son de los intentos previos (03:58–04:02 UTC). El correo de confirmación se envió sin error.
+- **Limpieza posterior:** borrado el usuario de prueba de `auth.users` (1; la FK en cascada borró su fila en `public.usuarios`) y los contadores `alta%`/`reenvio%`/`login%` (1 fila). Recuentos finales en prod: 0 `auth.users`, 0 `auth.identities`, 0 `usuarios`, 0 `sesiones_estudio`, 0 `objetivos`, 0 `recuperaciones`, 0 `limites`. Producción queda vacía; el usuario ya puede reintentar el alta real.
+
 ---
 
 ## Riesgos de la ejecución
