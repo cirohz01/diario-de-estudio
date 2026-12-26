@@ -78,7 +78,7 @@ En UptimeRobot (plan gratuito), **Monitor → Add New Monitor**:
 El monitor HTTP de UptimeRobot cada 5 minutos apuntando a `/api/salud` es
 **otra cosa distinta** y se configura aparte (ver `pausa.md` y `despliegue.md`);
 el de producción apunta a `https://estudiaza.win/api/salud` (creado por el
-usuario; la fecha no consta).
+usuario; la fecha no consta; notificación probada el 2026-12-26).
 
 ### Cómo funciona el workflow
 
@@ -175,10 +175,10 @@ ciclo de vida se encarga automáticamente cuando el bloqueo ya ha expirado.
 
 ### Probar el aviso del Heartbeat
 
-> **Estado (2026-12-25): pendiente de registrar.** No consta que se haya hecho
-> la prueba de notificación (ni la del Heartbeat ni la del monitor HTTP) en
-> UptimeRobot; cuando se haga, anotar aquí fecha y resultado, sin datos
-> personales.
+> **Estado (2026-12-26): prueba de notificación hecha y registrada.** El
+> usuario probó *Send Test Notification* en el monitor Heartbeat y en el
+> monitor HTTP de producción, y recibió el correo en ambos. Cualquier prueba
+> posterior se anota aquí con fecha y resultado, sin datos personales.
 
 1. Comprueba que el correo de contacto tiene las notificaciones activas en
    UptimeRobot (*Send Test Notification*).

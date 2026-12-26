@@ -327,17 +327,23 @@ sin cambios.
    Routing confirmado; export de datos de usuario documentado en `copias.md` y
    enlazado en `derechos.md` §5.
 
+**Resueltos el 2026-12-26:**
+
+- **DMARC publicado:** `_dmarc.estudiaza.win` TXT
+  `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`, verificado por DoH
+  (SPF vía `send.auth.estudiaza.win` y DKIM
+  `resend._domainkey.auth.estudiaza.win` siguen publicados).
+- **Notificaciones de UptimeRobot:** probadas el 2026-12-26 con
+  *Send Test Notification* en el Heartbeat y en el monitor HTTP de producción;
+  correo recibido.
+- **Producción en uso:** 2 cuentas reales en `auth.users`/`public.usuarios`
+  (login real y aislamiento entre ambas comprobados por el usuario); alta en
+  producción verificada tras corregir el SMTP de Resend.
+
 **Pendientes aceptados:**
 
 - Ensayo de restauración con copia de **producción** y en un proyecto Supabase
   alojado (propuesto): **2027-03-22**; primer export mensual **2027-01-01**;
   próxima revisión de coste **2027-03-22**.
-- Prueba de las notificaciones de UptimeRobot (Heartbeat y HTTP): no consta
-  registrada.
-- DMARC: `_dmarc.estudiaza.win` no existe en DNS el 2026-12-25 (SPF vía
-  `send.auth.estudiaza.win` y DKIM `resend._domainkey.auth.estudiaza.win` sí
-  están publicados).
 - Prueba de correo en Outlook; Safari/WebKit/iOS sin cobertura E2E.
 - DPA de proveedores: pendiente de archivar/aceptar por el responsable.
-- Cuentas reales en producción (producción está vacía) y validación con dos
-  usuarios reales.

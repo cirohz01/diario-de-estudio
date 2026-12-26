@@ -10,8 +10,9 @@ detecta con una monitorización externa cada 5 minutos. Cubre RNF-5.
 
 - El monitor externo (UptimeRobot, plan gratuito) pide
   `https://estudiaza.win/api/salud` cada 5 minutos y avisa por correo si deja
-  de responder 200. Ya está creado (por el usuario; la fecha no consta); queda
-  pendiente probar que llega el aviso.
+  de responder 200. Ya está creado (por el usuario; la fecha no consta) y sus
+  notificaciones se probaron el 2026-12-26 con *Send Test Notification*
+  (correo recibido).
 - El workflow `.github/workflows/monitor.yml` hace una petición diaria a las
   **03:30 UTC** a `https://estudiaza.win/api/salud` (secret `SALUD_URL`) y falla
   si no devuelve 200. GitHub avisa por correo. También sirve de keep-alive.
@@ -49,7 +50,7 @@ volver, las sesiones nuevas se guardan con normalidad; no hay cola offline.
 - **Ping diario:** `monitor.yml` a las 03:30 UTC mantiene el proyecto activo
   aunque nadie entre.
 - **Monitor cada 5 minutos:** UptimeRobot con alerta por correo, operativo en
-  producción (pendiente probar el aviso).
+  producción (notificaciones probadas el 2026-12-26).
 - **No dependas del plan Free para un SLA:** no hay garantía de servicio. Si
   se necesita más, se para y se pregunta antes de pagar (RNF-13).
 

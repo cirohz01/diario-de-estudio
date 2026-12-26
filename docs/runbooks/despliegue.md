@@ -1,21 +1,24 @@
 # Runbook — Despliegue (entornos reales)
 
-> **Estado (2026-12-25): T10 ejecutada y cerrada; este es el runbook operativo
+> **Estado (2026-12-26): T10 ejecutada y cerrada; este es el runbook operativo
 > de los entornos reales.**
 > Producción live en `https://estudiaza.win` (Worker `diario-de-estudio`,
 > Supabase `prod` `ohjchpjgjwphcqvfuyhc`, migraciones `0001`–`0005`, SMTP de
 > Resend y plantillas en español, DNS A/AAAA, HTTPS forzado y `APP_URL`
-> correcto, tablas vacías); staging en `https://staging.estudiaza.win`
-> (Worker `diario-de-estudio-staging`, Supabase `staging`
-> `ejnvrfwhtewkfijveiap`, seed ficticio Ana/Bruno). Copias diarias cifradas en
-> R2 (`prod/AAAA-MM-DD.sql.age`, Bucket Lock 89 días, lifecycle 90 días) en
-> verde; monitor diario en verde; UptimeRobot con Heartbeat de 26 h y monitor
-> HTTP de producción a `https://estudiaza.win/api/salud` cada 5 minutos.
-> E2E local 11 passed + 1 skipped (Chromium + Firefox) y humo E2E remoto en
-> staging 1 passed. Contacto de privacidad real (`privacidad@estudiaza.win`),
-> export mensual documentado (primer export 2027-01-01) y revisión de coste
-> hecha (ver «Revisión de coste»). Pendientes aceptados y fechas en «Cierre de
-> T10 (2026-12-25)» y `specs/001-mvp-multiusuario/tasks.md`.
+> correcto, **en uso con 2 cuentas reales y alta verificada**); staging en
+> `https://staging.estudiaza.win` (Worker `diario-de-estudio-staging`, Supabase
+> `staging` `ejnvrfwhtewkfijveiap`, seed ficticio Ana/Bruno). Copias diarias
+> cifradas en R2 (`prod/AAAA-MM-DD.sql.age`, Bucket Lock 89 días, lifecycle 90
+> días) en verde; monitor diario en verde; UptimeRobot con Heartbeat de 26 h y
+> monitor HTTP de producción a `https://estudiaza.win/api/salud` cada 5
+> minutos, con notificaciones probadas (2026-12-26). SPF, DKIM y DMARC
+> (`_dmarc.estudiaza.win`, `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`,
+> 2026-12-26) publicados. E2E local 11 passed + 1 skipped (Chromium + Firefox)
+> y humo E2E remoto en staging 1 passed. Contacto de privacidad real
+> (`privacidad@estudiaza.win`), export mensual documentado (primer export
+> 2027-01-01) y revisión de coste hecha (ver «Revisión de coste»). Pendientes
+> aceptados y fechas en «Cierre de T10 (2026-12-25)» y
+> `specs/001-mvp-multiusuario/tasks.md`.
 
 Objetivo: producción en el dominio propio, con staging separado, copias
 activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
@@ -124,11 +127,13 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
    - Remitente `no-reply@auth.estudiaza.win`. *(Hecho.)*
    - SPF, DKIM y DMARC en Cloudflare DNS. *(SPF vía CNAME `send.auth.estudiaza.win`
      y DKIM `resend._domainkey.auth.estudiaza.win` publicados y comprobados por
-     DoH el 2026-12-25; **DMARC pendiente**: crear TXT `_dmarc.estudiaza.win`
-     con `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`.)*
+     DoH el 2026-12-25; **DMARC publicado el 2026-12-26**: TXT
+     `_dmarc.estudiaza.win` con `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`,
+     verificado por DoH.)*
    - Probar verificación y recuperación en Gmail y Outlook. *(Verificación y
-     recuperación probadas con correo real en staging el 2026-12-19; prueba en
-     Outlook no consta.)*
+     recuperación probadas con correo real en staging el 2026-12-19; alta real
+     en producción verificada el 2026-12-26 tras corregir el SMTP de Resend;
+     prueba en Outlook no consta.)*
 7. **Copias y alertas**:
    - Crear bucket privado en R2 (**jurisdicción EU**) con estas reglas
      habilitadas:
@@ -145,8 +150,9 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
    - En UptimeRobot (hecho): **Heartbeat** de la copia diaria (intervalo
      1 día, alerta pasadas 26 h, URL de ping en el secret
      `UPTIMEROBOT_HEARTBEAT_URL`) y **HTTP** cada 5 minutos apuntando a
-     `https://estudiaza.win/api/salud`. Comprobar que llega el correo de
-     alerta en ambos (registro en `copias.md`; ver pendientes del cierre).
+     `https://estudiaza.win/api/salud`. Comprobado que llega el correo de
+     alerta en ambos el **2026-12-26** con *Send Test Notification* (registro
+     en `copias.md`).
    - Lanzar el workflow a mano y comprobar que sube la copia del día
      (primera copia de producción: `prod/2026-12-22.sql.age`).
 8. **Ensayo de restauración** y registro trimestral (ver `restauracion.md`).
@@ -301,8 +307,9 @@ valores por defecto):
       de la copia diaria (26 h, en verde con el ping del workflow) y monitor
       HTTP de producción a `https://estudiaza.win/api/salud` cada 5 min.
       Secret `UPTIMEROBOT_HEARTBEAT_URL` configurado.
-- [ ] Probar que llegan los avisos de UptimeRobot (Heartbeat y HTTP): no
-      consta registro de la prueba de notificación (ver `copias.md`).
+- [x] Probar que llegan los avisos de UptimeRobot (Heartbeat y HTTP): probado
+      el 2026-12-26 con *Send Test Notification* en ambos monitores; correo
+      recibido (ver `copias.md`).
 - [x] `/api/salud` responde 200 en staging y producción (2026-12-16 y
       2026-12-22).
 - [x] HTTPS forzado, CSP con hashes, HSTS, CSRF y `APP_URL` correctos en
@@ -323,8 +330,9 @@ valores por defecto):
       publicados; comprobado por DoH el 2026-12-25. Correo real de
       verificación y recuperación probado en staging (2026-12-19) y reenvío
       de `privacidad@estudiaza.win` confirmado por el usuario (2026-12-22).
-- [ ] DMARC: `_dmarc.estudiaza.win` no existe en DNS (DoH 2026-12-25, NXDOMAIN).
-      Publicar TXT `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`.
+- [x] DMARC: `_dmarc.estudiaza.win` TXT
+      `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win` publicado el
+      2026-12-26 (verificado por DoH; no existía el 2026-12-25, NXDOMAIN).
 - [ ] Correos probados en Gmail **y Outlook**: no consta prueba en Outlook
       (solo prueba real en staging con el buzón del usuario).
 - [x] Export manual mensual documentado y recordatorio anotado en `copias.md`
@@ -335,8 +343,9 @@ valores por defecto):
       responsable los archive/acepte (ver `derechos.md`).
 - [x] Producción desplegada en `https://estudiaza.win` (2026-12-22) y T10
       cerrada el 2026-12-25.
-- [ ] Producción en uso con cuentas reales: aún no hay usuarios reales
-      (tablas vacías el 2026-12-22).
+- [x] Producción en uso con cuentas reales (2026-12-26): 2 usuarios reales en
+      `auth.users`/`public.usuarios`, login real y aislamiento entre ambas
+      cuentas comprobados por el usuario (hasta el 2026-12-22 estaba vacía).
 
 ---
 
@@ -421,12 +430,24 @@ gratuito:
   alojado (propuesto para esa fecha): **2027-03-22**.
 - Primer export manual mensual: **2027-01-01**.
 - Próxima revisión de coste: **2027-03-22**.
-- DMARC: `_dmarc.estudiaza.win` no existe en DNS (DoH 2026-12-25, NXDOMAIN).
-  Publicar TXT `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`.
-- Prueba de las alertas de UptimeRobot (Heartbeat y HTTP): no consta registrada.
 - DPA de proveedores: pendiente de que el responsable los archive/acepte.
 - Prueba en Outlook y cobertura Safari/WebKit/iOS: no cubiertas (prueba manual).
-- Cuentas reales en producción («producción en uso»): las tablas están vacías.
+
+**Actualización (2026-12-26):**
+
+- **DMARC publicado:** `_dmarc.estudiaza.win` TXT
+  `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`, verificado por DoH
+  (SPF y DKIM seguían correctos).
+- **Alertas probadas:** el usuario probó las notificaciones de UptimeRobot
+  (Heartbeat y HTTP de producción) con *Send Test Notification*; correo
+  recibido.
+- **Alta en producción verificada:** corregido el SMTP de Resend en Supabase
+  prod (API key nueva) y `POST /api/auth/registro` → 200 con
+  `user_confirmation_requested` 200 sin error; usuario de prueba borrado.
+- **Producción en uso:** 2 cuentas reales (2 `auth.users`/`public.usuarios`,
+  1 sesión y 1 objetivo creados por el usuario), login real y aislamiento
+  entre ambas comprobados por el usuario; quedan 3 filas técnicas en
+  `public.limites`. Sin datos personales en la documentación.
 
 ---
 

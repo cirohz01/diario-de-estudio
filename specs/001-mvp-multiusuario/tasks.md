@@ -452,7 +452,7 @@
 
 **SMTP propio y plantillas en español en staging (2026-12-19)**
 
-- **SMTP de Resend configurado en Supabase staging** por el usuario (`no-reply@auth.estudiaza.win`, `smtp.resend.com:465`, usuario `resend`, remitente «Diario de Estudio»); `config diff --remote` lo muestra como 6 propiedades `remote_only` (credencial no comparada). SPF/DKIM/DMARC del dominio y prueba real en Gmail/Outlook siguen pendientes de comprobar con un buzón propio. *(Resuelto en parte el 2026-12-25: correo real de verificación/recuperación probado en staging el 2026-12-19; SPF vía CNAME `send.auth.estudiaza.win` y DKIM `resend._domainkey.auth.estudiaza.win` comprobados por DoH; DMARC `_dmarc.estudiaza.win` no existe todavía; prueba en Outlook no consta.)*
+- **SMTP de Resend configurado en Supabase staging** por el usuario (`no-reply@auth.estudiaza.win`, `smtp.resend.com:465`, usuario `resend`, remitente «Diario de Estudio»); `config diff --remote` lo muestra como 6 propiedades `remote_only` (credencial no comparada). SPF/DKIM/DMARC del dominio y prueba real en Gmail/Outlook siguen pendientes de comprobar con un buzón propio. *(Resuelto en parte el 2026-12-25: correo real de verificación/recuperación probado en staging el 2026-12-19; SPF vía CNAME `send.auth.estudiaza.win` y DKIM `resend._domainkey.auth.estudiaza.win` comprobados por DoH. Resuelto el 2026-12-26: DMARC `_dmarc.estudiaza.win` TXT `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win` publicado y verificado por DoH; prueba en Outlook no consta.)*
 - **Plantillas en español aplicadas en staging** con `npx supabase config push --remote=ejnvrfwhtewkfijveiap --workdir <temp> --yes` desde un config temporal fuera del repo (copia del local con los valores remotos de staging y las plantillas `supabase/templates/`): Auth actualizó asuntos y contenido de `confirmation` y `recovery` (5 propiedades, incluida `password_requirements = ""`); API y Storage ya estaban al día. Con SMTP propio ya no aparece el `400 entitlement_required`. Workdir temporal borrado.
 - **Ajustes Auth intactos tras el push** (`config diff --remote`): `site_url = https://staging.estudiaza.win`, `additional_redirect_urls = ["https://staging.estudiaza.win/**"]`, `max_rows = 100000`, `otp_expiry = 86400`, `otp_length = 6`, `max_frequency = 1s` y MFA TOTP remoto sin cambios; no quedan diferencias en las plantillas.
 - **Prueba de recuperación:** `GET /api/salud` → 200 `{"ok":true}`, `/entrar` → 200 y `POST /api/auth/recuperar` con `ana@ejemplo.test`, `Origin: https://staging.estudiaza.win` → **200** `{"ok":true,"mensaje":"Si el email está registrado, te hemos enviado un enlace para elegir una contraseña nueva."}` (sin error de configuración; el buzón ficticio puede rebotar en Resend). Contadores `recuperar%` y `login%` de `public.limites` en staging borrados (0 restantes).
@@ -462,7 +462,7 @@
 - **Prueba real de correo en staging:** el usuario creó una cuenta con su correo real en `https://staging.estudiaza.win`, recibió el correo de verificación en español, verificó, entró, creó una sesión de prueba y probó `/recuperar`. Los flujos reales de verificación y recuperación funcionaron con SMTP de Resend y plantillas en español.
 - **Limpieza de la cuenta de prueba:** se localizó exactamente 1 usuario no seed en staging (`183b3073-5d96-4cb6-be40-88fc98d2d9dc`, sin sesiones ni objetivos). En una transacción se borraron sus filas de `sesiones_estudio` y `objetivos`, se purgaron `recuperaciones` y los contadores de `public.limites`, y después se borró `auth.users` (con `on delete cascade` hacia `public.usuarios`, verificado en la definición de la FK). Recuento final verificado: 2 usuarios (`ana@ejemplo.test` y `bruno@ejemplo.test`), 13 sesiones (12 de Ana + 1 de Bruno), 1 objetivo (300 min), 2 `auth.users`/2 `auth.identities`, 0 `recuperaciones` y 0 `limites`. Ana y Bruno intactos.
 - **R2 y `age`:** el usuario creó el bucket privado de R2 y el par de claves `age` (la clave privada no se guarda en el repositorio).
-- **Monitorización:** el usuario indica que ha creado los monitores de UptimeRobot (Heartbeat de 26 h y HTTP cada 5 min a `/api/salud`); pendiente comprobar que están activos y que `UPTIMEROBOT_HEARTBEAT_URL` coincide con el secret de GitHub. *(Resuelto el 2026-12-25: Heartbeat con ping del workflow y monitor HTTP de producción a `https://estudiaza.win/api/salud` creados por el usuario; no consta la fecha de creación ni la prueba de notificación — pendiente aceptado.)*
+- **Monitorización:** el usuario indica que ha creado los monitores de UptimeRobot (Heartbeat de 26 h y HTTP cada 5 min a `/api/salud`); pendiente comprobar que están activos y que `UPTIMEROBOT_HEARTBEAT_URL` coincide con el secret de GitHub. *(Resuelto el 2026-12-25: Heartbeat con ping del workflow y monitor HTTP de producción a `https://estudiaza.win/api/salud` creados por el usuario; no consta la fecha de creación. Prueba de notificación resuelta el 2026-12-26: *Send Test Notification* en ambos monitores con correo recibido.)*
 - **Verificación (2026-12-19):** `GET https://staging.estudiaza.win/api/salud` → 200 `{"ok":true}`, login de Ana → 200 con el seed, `npm test` 238/238 y `npx astro check` 0 errores. Contadores de login generados en la comprobación borrados (`limites` = 0).
 
 **Diagnóstico de la copia diaria (2026-12-21)**
@@ -500,10 +500,10 @@
 
 - Pendiente *(resuelto el 2026-12-25 salvo lo indicado; ver «Hecho (2026-12-25)»)*:
   - **Copia y monitor de producción:** cambiar en GitHub Secrets `SUPABASE_DB_URL` (Session pooler de prod) y `SALUD_URL` (`https://estudiaza.win/api/salud`), y lanzar `backup.yml`/`monitor.yml` con `workflow_dispatch`. *(Hecho el 2026-12-22: secrets a prod, copia `prod/2026-12-22.sql.age` subida y ambos workflows en verde.)*
-  - **Monitor HTTP de UptimeRobot** apuntando a `https://estudiaza.win/api/salud` cada 5 min (el Heartbeat de 26 h sigue igual). *(Creado por el usuario; la prueba de notificación no consta.)*
+  - **Monitor HTTP de UptimeRobot** apuntando a `https://estudiaza.win/api/salud` cada 5 min (el Heartbeat de 26 h sigue igual). *(Creado por el usuario; prueba de notificación confirmada el 2026-12-26: correo recibido tras *Send Test Notification* en Heartbeat y HTTP.)*
   - Ensayo de restauración con una copia de producción (la de staging ya se ensayó en local el 2026-12-22; la restauración real irá a un proyecto staging vacío). *(Programado para el 2027-03-22; sigue pendiente aceptado.)*
   - E2E contra staging con `BASE_URL` (hecho el 2026-12-22: humo de solo lectura), export manual mensual (procedimiento y recordatorio), revisión de coste (0 €/mes además del dominio) y sustituir el correo provisional de `src/lib/contacto.ts`. *(Todo hecho: primer export 2027-01-01 y revisión de coste 2027-03-22 anotados; contacto real `privacidad@estudiaza.win`.)*
-  - Validación del ADR §10 / spec §8 en `https://estudiaza.win` con dos usuarios reales (no se crean cuentas en esta verificación). *(Pendiente aceptado: producción vacía; cuentas reales en prod.)*
+  - Validación del ADR §10 / spec §8 en `https://estudiaza.win` con dos usuarios reales (no se crean cuentas en esta verificación). *(Resuelto el 2026-12-26: el usuario creó 2 cuentas reales en producción y comprobó login real y aislamiento entre ambas; ver «Producción en uso y cierre documental (2026-12-26)».)*
 
 **Producción live en `https://estudiaza.win` (2026-12-22)**
 
@@ -543,10 +543,10 @@
 
 - **Hitos principales:**
   - Workers `diario-de-estudio` (rama `main`, `https://estudiaza.win`) y `diario-de-estudio-staging` (rama `staging`, `https://staging.estudiaza.win`) con Workers Builds, secretos Supabase por Worker y `APP_URL` en `wrangler.jsonc`; dominio `estudiaza.win` en Cloudflare con HTTPS forzado.
-  - Supabase `staging` `ejnvrfwhtewkfijveiap` (seed ficticio Ana/Bruno) y `prod` `ohjchpjgjwphcqvfuyhc` (tablas vacías) en Fráncfort, migraciones `0001`–`0005`, RLS/permisos y `pg_cron` verificados, config remota `max_rows=100000`, `site_url`/redirecciones, `otp_expiry=86400`, `otp_length=6`, `max_frequency=1s`, SMTP de Resend (`no-reply@auth.estudiaza.win`) y plantillas en español.
+  - Supabase `staging` `ejnvrfwhtewkfijveiap` (seed ficticio Ana/Bruno) y `prod` `ohjchpjgjwphcqvfuyhc` (tablas vacías el 2026-12-25; en uso con 2 cuentas reales desde el 2026-12-26) en Fráncfort, migraciones `0001`–`0005`, RLS/permisos y `pg_cron` verificados, config remota `max_rows=100000`, `site_url`/redirecciones, `otp_expiry=86400`, `otp_length=6`, `max_frequency=1s`, SMTP de Resend (`no-reply@auth.estudiaza.win`) y plantillas en español.
   - R2 `diario-de-estudio-copias` (EU, Bucket Lock 89 días, lifecycle 90 días) con `prod/2026-12-22.sql.age`; `backup.yml` (age 1.4.0 con `sha256`, `supabase/setup-cli@v3`, idempotente por día) y `monitor.yml` en verde; `SUPABASE_DB_URL`/`SALUD_URL` de GitHub Secrets apuntando a prod.
-  - Resend: SPF (`send.auth.estudiaza.win` → `send.forge.rmta.net`) y DKIM (`resend._domainkey.auth.estudiaza.win`) publicados, comprobados por DoH el 2026-12-25; **DMARC `_dmarc.estudiaza.win` no existe en DNS (pendiente)**.
-  - UptimeRobot: Heartbeat de 26 h y monitor HTTP de `https://estudiaza.win/api/salud` cada 5 min (creados por el usuario; fecha no consta).
+  - Resend: SPF (`send.auth.estudiaza.win` → `send.forge.rmta.net`) y DKIM (`resend._domainkey.auth.estudiaza.win`) publicados, comprobados por DoH el 2026-12-25; DMARC `_dmarc.estudiaza.win` no existía aún en DNS (publicado el 2026-12-26: TXT `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`).
+  - UptimeRobot: Heartbeat de 26 h y monitor HTTP de `https://estudiaza.win/api/salud` cada 5 min (creados por el usuario; fecha no consta; notificaciones probadas el 2026-12-26 con *Send Test Notification* y correo recibido).
   - Contacto real `privacidad@estudiaza.win` (código y `/privacidad`, reenvío confirmado); ensayo de restauración local en Docker con copia de staging (2026-12-22); export mensual/recordatorio (primer export 2027-01-01); revisión de coste 2026-12-22 (0 €/mes + dominio).
 - **Verificación:** `npm test` 240/240, `npm run test:api` 58/58 (Supabase local), `npm run test:e2e` 11 passed + 1 skipped (Chromium + Firefox), humo remoto en staging 1 passed, `npx astro check` 0, `npm audit` 0 (overrides `svgo` → `css-select@7.0.0`, `css-what@8.1.0`); HTTP prod/staging (HTTPS 301, CSP con hashes, HSTS, CSRF, `/api/salud` 200); copia `prod/2026-12-22.sql.age`; ensayo local con 0 errores tras preparar `auth`.
 - **Decisiones:** Cloudflare Workers con Workers Builds en lugar de Pages (enmienda ADR 001); overrides de npm bajo `svgo` para `npm audit` a 0 (revisar al actualizar Astro); Firefox en E2E solo para accesibilidad y responsive (Edge = Chromium; Safari/WebKit no cubierto); contacto real `privacidad@estudiaza.win`; ruta `prod/` para las copias y objeto de staging en la raíz histórico; export/recordatorio mensual en calendario y revisión de coste trimestral.
@@ -554,11 +554,9 @@
   - Ensayo de restauración con copia de producción (y en proyecto Supabase alojado, propuesto): **2027-03-22**.
   - Primer export manual mensual: **2027-01-01**.
   - Próxima revisión de coste: **2027-03-22**.
-  - Cuentas reales en producción / «producción en uso» (tablas vacías).
-  - Prueba de las alertas de UptimeRobot (Heartbeat y HTTP): no consta registrada.
-  - DMARC: publicar `_dmarc.estudiaza.win` TXT `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`.
   - Prueba de correo en Outlook y cobertura Safari/WebKit/iOS.
   - DPA de proveedores: pendiente de archivar/aceptar por el responsable.
+  - *(Resueltos el 2026-12-26: cuentas reales en producción / «producción en uso», prueba de alertas de UptimeRobot y DMARC; ver «Producción en uso y cierre documental (2026-12-26)».)*
 
 **Diagnóstico del alta real en producción (2026-12-25)**
 
@@ -574,7 +572,15 @@
 - **Prueba de alta:** `POST /api/auth/registro` en `https://estudiaza.win` con `Origin: https://estudiaza.win` y un correo de prueba `@ejemplo.test` (contraseña válida, edad y privacidad aceptadas) → **200** `{"ok":true,"mensaje":"Si el email es válido, te hemos enviado un correo para confirmar la cuenta."}`.
 - **Estado intermedio:** 1 `auth.users` con `email_confirmed_at` nulo, 1 `public.usuarios` (trigger `sincronizar_usuario` OK), 0 `recuperaciones`.
 - **Logs de Auth (sin correos):** `user_confirmation_requested` con `status: 200` a las 04:46:42 UTC y sin `error`; los únicos `535 "Authentication credentials invalid"` de los logs son de los intentos previos (03:58–04:02 UTC). El correo de confirmación se envió sin error.
-- **Limpieza posterior:** borrado el usuario de prueba de `auth.users` (1; la FK en cascada borró su fila en `public.usuarios`) y los contadores `alta%`/`reenvio%`/`login%` (1 fila). Recuentos finales en prod: 0 `auth.users`, 0 `auth.identities`, 0 `usuarios`, 0 `sesiones_estudio`, 0 `objetivos`, 0 `recuperaciones`, 0 `limites`. Producción queda vacía; el usuario ya puede reintentar el alta real.
+- **Limpieza posterior:** borrado el usuario de prueba de `auth.users` (1; la FK en cascada borró su fila en `public.usuarios`) y los contadores `alta%`/`reenvio%`/`login%` (1 fila). Recuentos finales tras la prueba: 0 `auth.users`, 0 `auth.identities`, 0 `usuarios`, 0 `sesiones_estudio`, 0 `objetivos`, 0 `recuperaciones`, 0 `limites`. Producción quedó vacía y el usuario ya podía reintentar el alta real. *(Después creó 2 cuentas reales; ver el bloque siguiente.)*
+
+**Producción en uso y cierre documental (2026-12-26)**
+
+- **DMARC publicado:** `_dmarc.estudiaza.win` TXT `v=DMARC1; p=none; rua=mailto:privacidad@estudiaza.win`, verificado por DoH; SPF y DKIM siguen correctos.
+- **Alertas probadas:** el usuario probó las notificaciones de UptimeRobot (Heartbeat y monitor HTTP de producción) con *Send Test Notification*; correo recibido.
+- **Cuentas reales en producción:** 2 usuarios reales en `auth.users`/`public.usuarios`, con 1 sesión y 1 objetivo creados por el usuario; login real y aislamiento entre ambas cuentas comprobados por el usuario. Quedan 3 filas técnicas en `public.limites`. Sin datos personales en la documentación.
+- **Estado:** staging conserva el seed ficticio (2 usuarios, 13 sesiones, 1 objetivo de 300 min); `npm test` 240/240, `npm run test:api` 58/58, E2E local 11 passed + 1 skipped (Chromium + Firefox), humo remoto staging 1 passed, `astro check` 0 y `npm audit` 0. Sin cambios de código en este cierre documental.
+- **Pendientes aceptados que siguen:** ensayo de restauración con copia de producción y en proyecto alojado (2027-03-22), primer export mensual (2027-01-01), revisión de coste (2027-03-22), DPA de proveedores, prueba de correo en Outlook y cobertura Safari/WebKit/iOS.
 
 ---
 

@@ -64,7 +64,7 @@ Los datos del seed son ficticios y no deben usarse en producción.
 - **Local:** `npm run dev` con Supabase local y datos del seed.
 - **Staging:** preview de Cloudflare Workers (rama `staging`, Workers Builds) en `https://staging.estudiaza.win` con proyecto Supabase `staging` (`ejnvrfwhtewkfijveiap`, Fráncfort) y datos ficticios; nunca recibe una copia de producción.
 - **Producción:** Cloudflare Workers (rama `main`, Workers Builds) en `https://estudiaza.win` con proyecto Supabase `prod` (`ohjchpjgjwphcqvfuyhc`, Fráncfort) y SMTP de Resend.
-- **T10 completada (2026-12-25):** dominio `estudiaza.win`, copias diarias cifradas en R2 (`prod/AAAA-MM-DD.sql.age`), y monitorización con UptimeRobot (Heartbeat de 26 h y HTTP a `/api/salud` cada 5 min). El contacto de privacidad es `privacidad@estudiaza.win`.
+- **T10 completada (2026-12-25) y producción en uso (2026-12-26):** dominio `estudiaza.win` con 2 cuentas reales, alta verificada, DMARC publicado, copias diarias cifradas en R2 (`prod/AAAA-MM-DD.sql.age`), y monitorización con UptimeRobot (Heartbeat de 26 h y HTTP a `/api/salud` cada 5 min, notificaciones probadas). El contacto de privacidad es `privacidad@estudiaza.win`.
 
 El humo E2E de solo lectura se apunta a staging sin arrancar servidor local:
 
