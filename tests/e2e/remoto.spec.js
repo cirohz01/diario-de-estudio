@@ -167,16 +167,6 @@ test.describe("Humo remoto de staging (solo lectura)", () => {
           await expect(bruno.locator("#lista-sesiones")).not.toContainText(tema);
         }
 
-        // Semilla cargada el 17-dic: la única sesión de Bruno es del 16-dic,
-        // dentro de este mes; «Este mes» cuenta días únicos => 1 día.
-        await expect(bruno.locator("#dias-mes")).toHaveText("1 día");
-
-        // Sin objetivo: texto y barra oculta.
-        await expect(bruno.locator("#objetivo-porcentaje")).toHaveText(
-          "Sin objetivo",
-        );
-        await expect(bruno.locator('[role="progressbar"]')).toBeHidden();
-
         const diarioBruno = await (
           await contextoBruno.request.get("/api/diario")
         ).json();
@@ -184,6 +174,21 @@ test.describe("Humo remoto de staging (solo lectura)", () => {
         expect(diarioBruno.sesiones).toHaveLength(1);
         expect(diarioBruno.sesiones[0].tema).toBe(TEMA_BRUNO);
         expect(diarioBruno.objetivo).toBeNull();
+
+        // La semilla de staging tiene la fecha del día en que se cargó, así que
+        // «Este mes» solo cuenta la sesión de Bruno mientras dure ese mes.
+        const mesActual = hoyLocal().slice(0, 7);
+        const esDeEsteMes =
+          diarioBruno.sesiones[0].fecha.slice(0, 7) === mesActual;
+        await expect(bruno.locator("#dias-mes")).toHaveText(
+          esDeEsteMes ? "1 día" : "0 días",
+        );
+
+        // Sin objetivo: texto y barra oculta.
+        await expect(bruno.locator("#objetivo-porcentaje")).toHaveText(
+          "Sin objetivo",
+        );
+        await expect(bruno.locator('[role="progressbar"]')).toBeHidden();
 
         // Responsive también en la vista sin objetivo.
         for (const ancho of [375, 320]) {

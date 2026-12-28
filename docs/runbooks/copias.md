@@ -180,6 +180,12 @@ ciclo de vida se encarga automáticamente cuando el bloqueo ya ha expirado.
 > monitor HTTP de producción, y recibió el correo en ambos. Cualquier prueba
 > posterior se anota aquí con fecha y resultado, sin datos personales.
 
+> **Prueba de ausencia de ping (2026-12-27, confirmada por el usuario):** la
+> fecha del último ping del Heartbeat coincidía con la copia diaria; al bajar el
+> intervalo llegó el correo de caída; después, una ejecución manual del workflow
+> terminó en verde. La cuenta de UptimeRobot está en el plan **Solo** (10
+> monitores), con renovación el **2027-01-21**, no en el plan gratuito.
+
 1. Comprueba que el correo de contacto tiene las notificaciones activas en
    UptimeRobot (*Send Test Notification*).
 2. Fuerza un ciclo de alerta: en el monitor Heartbeat, baja temporalmente el
@@ -190,6 +196,19 @@ ciclo de vida se encarga automáticamente cuando el bloqueo ya ha expirado.
 3. Alternativa sin tocar el intervalo: deja de ejecutar el workflow durante
    26 h (no lo hagas en producción si no es imprescindible) y comprueba que
    llega el correo.
+
+---
+
+## Segunda copia de la clave privada
+
+Sin la clave privada ninguna copia se puede restaurar. Además del archivo del
+equipo, se guarda una segunda copia en un gestor de contraseñas, nunca en el
+repositorio ni en un chat.
+
+> **2026-12-27 (confirmado por el usuario):** clave guardada en el gestor de
+> contraseñas; con esa copia se descifró la copia más reciente de R2 sin dejar
+> datos en claro, y se borró el `.age` descargado. Esto comprueba la clave, no
+> sustituye al ensayo de restauración.
 
 ---
 
@@ -395,7 +414,10 @@ RNF-6 pide un export que no dependa de R2. Se hace **el día 1 de cada mes**.
   del proveedor. Nunca en el repositorio, en el correo ni en una carpeta
   sincronizada sin cifrar.
 - **Qué se guarda:** el `.age` del día 1 (o la copia válida más reciente).
-- **Cuánto se conserva:** los **12 últimos exports mensuales**.
+- **Cuánto se conserva:** como máximo los **3 últimos**, y **ninguno más de 90
+  días**, igual que promete `/privacidad` para las copias (decisión del usuario,
+  2026-12-27; antes eran 12). Al guardar cada export se anota en el calendario
+  su borrado a los 90 días.
 
 Procedimiento:
 
@@ -403,6 +425,7 @@ Procedimiento:
 2. Comprueba que se descifra con `age -d` y que contiene `CREATE TABLE` y
    `COPY`. Vuelve a borrar el `.sql` en claro.
 3. Copia el `.age` al medio externo cifrado.
+4. Borra del medio los exports que hayan cumplido 90 días.
 
 ### Export de datos de un usuario (a petición o de la cuenta responsable)
 
@@ -477,8 +500,8 @@ issues, chats ni en el repositorio):
      temporal cifrado con `age -p "$TEMP/diario-export-<uuid>.json"` y
      comunica la contraseña por otro canal privado. Nunca en enlace público.
    - **Export mensual propio:** cifra con `age -r "$AGE_RECIPIENT"` y copia el
-     `.age` al medio externo cifrado (12 últimos), o guarda la copia completa
-     del apartado anterior.
+     `.age` al medio externo cifrado (mismo plazo: máximo 90 días), o guarda la
+     copia completa del apartado anterior.
 4. Borra el JSON en claro (y el `.age` temporal si no se conserva) del equipo y
    del canal de entrega en cuanto se confirme la recepción.
 
