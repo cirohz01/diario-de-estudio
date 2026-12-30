@@ -3,6 +3,7 @@ import type { APIRoute } from "astro";
 import { mensajeDeAuth, passwordValida } from "../../../lib/auth/validacion";
 import { leerEntorno } from "../../../lib/entorno";
 import { errorJson, json, leerCuerpo } from "../../../lib/respuestas";
+import { crearClienteAdmin } from "../../../lib/supabase/admin";
 import { crearClienteServidor } from "../../../lib/supabase/servidor";
 
 export const prerender = false;
@@ -20,14 +21,6 @@ export const POST: APIRoute = async (contexto) => {
 
   const entorno = leerEntorno();
 
-  // El cambio solo vale dentro del flujo de recuperación.
-  if (contexto.cookies.get("recuperacion")?.value !== "1") {
-    return errorJson(
-      "Abre el enlace del correo de recuperación para cambiar la contraseña.",
-      403,
-    );
-  }
-
   const supabase = crearClienteServidor(
     contexto.request,
     contexto.cookies,
@@ -42,15 +35,41 @@ export const POST: APIRoute = async (contexto) => {
     );
   }
 
+  // El cambio solo vale en la sesión que abrió un enlace de recuperación.
+  const { data: token } = await supabase.auth.getClaims();
+  const sessionId = token?.claims.session_id;
+  const admin = crearClienteAdmin(entorno);
+  const { data: permiso } = sessionId
+    ? await admin
+        .from("permisos_recuperacion")
+        .select("session_id")
+        .eq("session_id", sessionId)
+        .eq("usuario_id", sesion.user.id)
+        .gt("caduca_en", new Date().toISOString())
+        .maybeSingle()
+    : { data: null };
+
+  if (!permiso) {
+    return errorJson(
+      "Abre el enlace del correo de recuperación para cambiar la contraseña.",
+      403,
+    );
+  }
+
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
     return errorJson(mensajeDeAuth(error.code), 400);
   }
 
+  // El permiso se gasta solo si el cambio sale bien: si la contraseña se
+  // rechaza, se puede reintentar.
+  await admin
+    .from("permisos_recuperacion")
+    .delete()
+    .eq("session_id", permiso.session_id);
+
   // Las demás sesiones dejan de valer; esta se mantiene.
   await supabase.auth.signOut({ scope: "others" });
-
-  contexto.cookies.delete("recuperacion", { path: "/" });
 
   return json({ ok: true, mensaje: "Contraseña actualizada." });
 };

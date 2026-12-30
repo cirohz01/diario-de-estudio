@@ -33,13 +33,8 @@ export const POST: APIRoute = async (contexto) => {
         429,
       );
     }
-
-    // La fecha permite que el enlace caduque en 1 h aunque GoTrue use 24 h.
-    await admin
-      .from("recuperaciones")
-      .upsert({ email, solicitado_en: new Date().toISOString() });
   } catch {
-    // Si el límite o el registro fallan, se intenta enviar igualmente.
+    // Si el límite falla, se intenta enviar igualmente.
   }
 
   const supabase = crearClienteServidor(
@@ -48,9 +43,21 @@ export const POST: APIRoute = async (contexto) => {
     entorno,
   );
 
-  await supabase.auth.resetPasswordForEmail(email, {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${contexto.url.origin}/restablecer`,
   });
+
+  // La fecha permite que el enlace caduque en 1 h aunque GoTrue use 24 h. Solo
+  // se anota si hubo envío: si no, se alargaría la vida del enlace anterior.
+  if (!error) {
+    try {
+      await crearClienteAdmin(entorno)
+        .from("recuperaciones")
+        .upsert({ email, solicitado_en: new Date().toISOString() });
+    } catch {
+      // Sin fecha, el enlace se rechaza y hay que pedir otro.
+    }
+  }
 
   return json({ ok: true, mensaje: MENSAJE });
 };

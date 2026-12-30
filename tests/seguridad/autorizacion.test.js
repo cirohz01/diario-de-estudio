@@ -199,6 +199,7 @@ test("un anónimo no puede leer ninguna tabla", async () => {
       "objetivos",
       "limites",
       "recuperaciones",
+      "permisos_recuperacion",
     ]) {
       const error = await errorDe(
         enSavepoint(cliente, () => cliente.query(`select * from public.${tabla}`)),
@@ -224,19 +225,19 @@ test("un usuario no puede escribir en usuarios", async () => {
   });
 });
 
-test("las políticas están activas en las cinco tablas", async () => {
+test("las políticas están activas en las seis tablas", async () => {
   await enTransaccion(cliente, async () => {
     const { rows } = await cliente.query(
       `select relname, relrowsecurity
          from pg_class
         where relname in (
           'usuarios', 'sesiones_estudio', 'objetivos', 'limites',
-          'recuperaciones'
+          'recuperaciones', 'permisos_recuperacion'
         )
         order by relname`,
     );
 
-    assert.equal(rows.length, 5);
+    assert.equal(rows.length, 6);
     for (const fila of rows) {
       assert.equal(fila.relrowsecurity, true, fila.relname);
     }
@@ -349,7 +350,8 @@ test("service_role tiene permisos sobre todas las tablas de public", async () =>
          bool_and(has_table_privilege('service_role', 'public.' || t, 'UPDATE')) as actualiza,
          bool_and(has_table_privilege('service_role', 'public.' || t, 'DELETE')) as borra
        from unnest(array[
-         'usuarios', 'sesiones_estudio', 'objetivos', 'limites', 'recuperaciones'
+         'usuarios', 'sesiones_estudio', 'objetivos', 'limites', 'recuperaciones',
+         'permisos_recuperacion'
        ]) as t`,
     );
 
@@ -358,6 +360,25 @@ test("service_role tiene permisos sobre todas las tablas de public", async () =>
     assert.equal(rows[0].inserta, true);
     assert.equal(rows[0].actualiza, true);
     assert.equal(rows[0].borra, true);
+  });
+});
+
+test("permisos_recuperacion es interna: el usuario no se concede permisos", async () => {
+  await enTransaccion(cliente, async () => {
+    await comoUsuario(cliente, ANA);
+
+    for (const sql of [
+      "select * from public.permisos_recuperacion",
+      `insert into public.permisos_recuperacion (session_id, usuario_id, caduca_en)
+       values (gen_random_uuid(), '${ANA}', now() + interval '1 hour')`,
+      "update public.permisos_recuperacion set caduca_en = now()",
+      "delete from public.permisos_recuperacion",
+    ]) {
+      const error = await errorDe(
+        enSavepoint(cliente, () => cliente.query(sql)),
+      );
+      assert.equal(error.code, "42501", sql);
+    }
   });
 });
 

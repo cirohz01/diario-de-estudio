@@ -8,16 +8,12 @@ import { crearClienteServidor } from "../../../lib/supabase/servidor";
 
 export const prerender = false;
 
-const TIPOS = new Set<EmailOtpType>([
-  "signup",
-  "email",
-  "recovery",
-  "invite",
-  "magiclink",
-  "email_change",
-]);
+// Los únicos enlaces que envía la app: alta (`email`) y recuperación.
+const TIPOS = new Set<EmailOtpType>(["signup", "email", "recovery"]);
 
 const UNA_HORA = 60 * 60 * 1000;
+const DURACION_PERMISO = 15 * 60 * 1000;
+const MARGEN_ALTA = 60 * 1000;
 
 export const GET: APIRoute = async (contexto) => {
   const params = contexto.url.searchParams;
@@ -45,7 +41,20 @@ export const GET: APIRoute = async (contexto) => {
     return redirigir("/entrar?error=enlace");
   }
 
-  if (tipo === "recovery") {
+  if (tipo !== "recovery") {
+    // El `type` viene de la URL y no es de fiar: GoTrue también acepta un
+    // token de recuperación como `email`. Un enlace de alta solo vale si es
+    // esta la primera confirmación de la cuenta.
+    const { data: actual } = await supabase.auth.getUser();
+    const confirmada = Date.parse(actual.user?.email_confirmed_at ?? "");
+    const entrada = Date.parse(actual.user?.last_sign_in_at ?? "");
+
+    // Con `!(… < …)` una fecha ausente (NaN) también se rechaza.
+    if (!(Math.abs(entrada - confirmada) < MARGEN_ALTA)) {
+      await supabase.auth.signOut({ scope: "local" });
+      return redirigir("/entrar?error=enlace");
+    }
+  } else {
     // GoTrue permite 24 h; la spec exige 1 h para recuperación.
     try {
       const admin = crearClienteAdmin(entorno);
@@ -60,23 +69,34 @@ export const GET: APIRoute = async (contexto) => {
         : 0;
 
       if (!emitida || Date.now() - emitida > UNA_HORA) {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         return redirigir("/recuperar?caducado=1");
       }
     } catch {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: "local" });
       return redirigir("/recuperar?caducado=1");
     }
 
-    // Solo esta marca, puesta por el servidor tras un enlace de recuperación,
-    // permite cambiar la contraseña. Caduca en 15 minutos.
-    contexto.cookies.set("recuperacion", "1", {
-      httpOnly: true,
-      secure: contexto.url.protocol === "https:",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 15 * 60,
-    });
+    // Solo este permiso, guardado en el servidor y ligado a la sesión que
+    // acaba de abrirse, deja cambiar la contraseña. Caduca en 15 minutos.
+    const { data: token } = await supabase.auth.getClaims(
+      data.session?.access_token,
+    );
+    const sessionId = token?.claims.session_id;
+    const { error: errorPermiso } = sessionId
+      ? await crearClienteAdmin(entorno)
+          .from("permisos_recuperacion")
+          .insert({
+            session_id: sessionId,
+            usuario_id: data.user.id,
+            caduca_en: new Date(Date.now() + DURACION_PERMISO).toISOString(),
+          })
+      : { error: true };
+
+    if (errorPermiso) {
+      await supabase.auth.signOut({ scope: "local" });
+      return redirigir("/recuperar?caducado=1");
+    }
 
     return redirigir("/restablecer");
   }
