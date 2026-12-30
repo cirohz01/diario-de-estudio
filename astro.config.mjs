@@ -7,6 +7,9 @@ import cloudflare from "@astrojs/cloudflare";
 export default defineConfig({
   output: "static",
   adapter: cloudflare(),
+  // La app no usa sesiones de Astro (el login va por Supabase); sin esto el
+  // adaptador añade un KV `SESSION` que hizo fallar el despliegue de staging.
+  session: false,
   // CSP con hashes de los scripts y estilos que genera Astro. El middleware
   // añade el resto de directivas (frame-ancestors, HSTS y cabeceras) en cada
   // respuesta; aquí no se usa `script-src` ni `style-src` para no bloquear los
