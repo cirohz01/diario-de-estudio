@@ -19,7 +19,7 @@
 
 ## Errores a evitar
 - Fechas: nunca `toISOString()`, `Date.UTC` ni `new Date("AAAA-MM-DD")` (interpretan UTC y desplazan el día).
-- Cookies: `recuperacion` necesita `Path=/`; `Secure` solo cuando la petición es `https:` (`esHttps` en `src/lib/supabase/servidor.ts`); la sesión dura 30 días deslizantes.
+- Recuperación: el permiso de cambiar contraseña vive en `permisos_recuperacion` (migración `0006`, ligado a la sesión), nunca en una cookie; la migración se aplica en cada Supabase antes de desplegar el código. Cookies: `Secure` solo cuando la petición es `https:` (`esHttps` en `src/lib/supabase/servidor.ts`); la sesión dura 30 días deslizantes.
 - CSP: mantener `security.csp` con hashes (las páginas llevan `<script type="module">` en línea); el middleware solo añade `frame-ancestors` a la cabecera existente. No volver a `script-src 'self'`.
 - Aviso offline sin duplicar (`#aviso-conexion` persistente vs `#aviso-error`). Correo real `privacidad@estudiaza.win` en `src/lib/contacto.ts`.
 - `wrangler dev` local: renombrar `.wrangler/deploy` (choca con `dist/server/wrangler.json`) y restáuralo; borrar `dist/server/.dev.vars` (lleva secretos).
@@ -39,3 +39,4 @@
 - El seed de staging lleva la fecha del día en que se cargó: en `tests/e2e/remoto.spec.js` no fijes valores que dependan del mes (calcúlalos desde `/api/diario`).
 - 2026-12-27 (usuario): segunda copia de la clave `age` en gestor de contraseñas y probada; aviso de ausencia del Heartbeat probado; export mensual máx. 3 y ≤ 90 días (`copias.md`). UptimeRobot está en plan Solo (renueva 2027-01-21): revisar frente al objetivo de 0 €/mes.
 - `astro.config.mjs` lleva `session: false`: sin él el adaptador añade un KV `SESSION` y el despliegue de staging fallaba (`must have a namespace_id`, 10021). Tras cada push, mirar que el check de Workers Builds salga en verde.
+- La CLI de Supabase de este equipo está enlazada a **producción**: indicar siempre el proyecto con `--remote=<ref>` y hacer antes `--dry-run`. `0006` aplicada en staging y prod (2026-12-29).

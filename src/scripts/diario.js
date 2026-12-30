@@ -650,7 +650,8 @@ function conectarEventos() {
     botonCerrar.addEventListener("click", async () => {
       botonCerrar.disabled = true;
       try {
-        await fetch("/api/auth/logout", { method: "POST" });
+        const respuesta = await fetch("/api/auth/logout", { method: "POST" });
+        if (!respuesta.ok) throw new Error("La sesión sigue abierta");
         window.location.assign("/entrar");
       } catch {
         botonCerrar.disabled = false;

@@ -57,7 +57,9 @@ export function crearClienteServidor(
               secure: seguro,
               sameSite: "lax",
               path: "/",
-              maxAge: esSesion
+              // `maxAge: 0` es un borrado: hay que respetarlo para que la
+              // cookie desaparezca en vez de quedarse vacía 30 días.
+              maxAge: esSesion && opciones.maxAge !== 0
                 ? DURACION_SESION
                 : (opciones.maxAge as number | undefined),
             });
