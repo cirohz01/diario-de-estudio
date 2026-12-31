@@ -2,6 +2,9 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "diario-de-estudio",
   "compatibility_date": "2026-12-01",
+  // Solo dominios propios: sin direcciones *.workers.dev ni de vista previa.
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "binding": "ASSETS"
   },
@@ -11,6 +14,8 @@
   "env": {
     "staging": {
       "name": "diario-de-estudio-staging",
+      "workers_dev": false,
+      "preview_urls": false,
       "vars": {
         "APP_URL": "https://staging.estudiaza.win"
       }

@@ -90,6 +90,9 @@ activas y alertas probadas, sin pagar nada aparte del dominio (RNF-13).
        `workers.dev` y usar
        `https://diario-de-estudio-staging.<subdominio>.workers.dev`, cambiando
        antes `APP_URL` en `env.staging.vars` de `wrangler.jsonc`.
+       **Nota 2026-12-30:** `wrangler.jsonc` lleva `workers_dev: false` y
+       `preview_urls: false` en ambos entornos; la alternativa anterior exige
+       reactivar `workers_dev`.
    - **Variables y secretos por entorno:** en cada Worker, Settings →
      Variables and Secrets, añadir como tipo **Secret** (se conservan entre
      despliegues; nunca en el repositorio):
