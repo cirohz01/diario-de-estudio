@@ -1,6 +1,10 @@
 import type { APIRoute } from "astro";
 
-import { mensajeDeAuth, passwordValida } from "../../../lib/auth/validacion";
+import {
+  MENSAJE_PASSWORD,
+  mensajeDeAuth,
+  passwordValida,
+} from "../../../lib/auth/validacion";
 import { leerEntorno } from "../../../lib/entorno";
 import { errorJson, json, leerCuerpo } from "../../../lib/respuestas";
 import { crearClienteAdmin } from "../../../lib/supabase/admin";
@@ -16,7 +20,7 @@ export const POST: APIRoute = async (contexto) => {
     typeof cuerpo.datos.password === "string" ? cuerpo.datos.password : "";
 
   if (!passwordValida(password)) {
-    return errorJson("La contraseña debe tener entre 8 y 128 caracteres.", 422);
+    return errorJson(MENSAJE_PASSWORD, 422);
   }
 
   const entorno = leerEntorno();

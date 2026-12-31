@@ -3,7 +3,10 @@
 export type Errores = Record<string, string>;
 
 export const LARGO_MINIMO_PASSWORD = 8;
-export const LARGO_MAXIMO_PASSWORD = 128;
+// El proveedor de cifrado solo usa los primeros 72 bytes de una contraseña.
+export const BYTES_MAXIMOS_PASSWORD = 72;
+export const MENSAJE_PASSWORD =
+  "La contraseña debe tener entre 8 y 72 caracteres. Las tildes, la «ñ» y los emojis cuentan por más de uno.";
 export const LARGO_MAXIMO_EMAIL = 254;
 
 export function normalizarEmail(valor: unknown): string {
@@ -22,7 +25,7 @@ export function emailValido(email: string): boolean {
 export function passwordValida(password: string): boolean {
   return (
     password.length >= LARGO_MINIMO_PASSWORD &&
-    password.length <= LARGO_MAXIMO_PASSWORD
+    new TextEncoder().encode(password).length <= BYTES_MAXIMOS_PASSWORD
   );
 }
 
@@ -40,7 +43,7 @@ export function validarAlta(datos: Record<string, unknown>): {
     errores.email = "Escribe un email válido.";
   }
   if (!passwordValida(password)) {
-    errores.password = "La contraseña debe tener entre 8 y 128 caracteres.";
+    errores.password = MENSAJE_PASSWORD;
   }
   if (datos.edad !== true) {
     errores.edad = "Debes confirmar que tienes al menos 14 años.";
@@ -93,7 +96,7 @@ export function mensajeDeAuth(codigo: string | undefined): string {
     case "over_request_rate_limit":
       return "Has hecho demasiadas solicitudes. Espera unos minutos.";
     case "weak_password":
-      return "La contraseña debe tener entre 8 y 128 caracteres.";
+      return MENSAJE_PASSWORD;
     case "same_password":
       return "La contraseña nueva debe ser distinta de la anterior.";
     default:

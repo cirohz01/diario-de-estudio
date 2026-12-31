@@ -27,12 +27,17 @@ test("solo se aceptan emails con forma razonable", () => {
   assert.equal(emailValido(`${"a".repeat(250)}@b.co`), false);
 });
 
-test("la contraseña admite de 8 a 128 caracteres, con espacios", () => {
+test("la contraseña admite desde 8 caracteres hasta 72 bytes, con espacios", () => {
   assert.equal(passwordValida("1234567"), false);
   assert.equal(passwordValida("12345678"), true);
   assert.equal(passwordValida("con espacios y todo"), true);
-  assert.equal(passwordValida("a".repeat(128)), true);
-  assert.equal(passwordValida("a".repeat(129)), false);
+  assert.equal(passwordValida("a".repeat(72)), true);
+  assert.equal(passwordValida("a".repeat(73)), false);
+  // La «ñ» ocupa 2 bytes y este emoji 4: cuentan bytes, no caracteres.
+  assert.equal(passwordValida("ñ".repeat(36)), true);
+  assert.equal(passwordValida("ñ".repeat(37)), false);
+  assert.equal(passwordValida("😀".repeat(18)), true);
+  assert.equal(passwordValida("😀".repeat(19)), false);
 });
 
 test("el alta exige email, contraseña, edad y privacidad", () => {

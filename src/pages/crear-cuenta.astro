@@ -27,11 +27,10 @@ export const prerender = false;
       type="password"
       autocomplete="new-password"
       minlength="8"
-      maxlength="128"
       required
     />
     <p class="campo-error" data-error="password" role="alert" hidden></p>
-    <p>Entre 8 y 128 caracteres. Puedes usar espacios.</p>
+    <p>Entre 8 y 72 caracteres. Puedes usar espacios.</p>
 
     <div class="opciones">
       <input id="edad" name="edad" type="checkbox" />
@@ -66,6 +65,8 @@ export const prerender = false;
 </Base>
 
 <script>
+  import { MENSAJE_PASSWORD, passwordValida } from "../lib/auth/validacion";
+
   const formulario =
     document.querySelector<HTMLFormElement>("#formulario-alta")!;
   const mensaje = document.querySelector<HTMLParagraphElement>("#mensaje")!;
@@ -121,8 +122,8 @@ export const prerender = false;
 
     const errores: Record<string, string> = {};
     if (!cuerpo.email.includes("@")) errores.email = "Escribe un email válido.";
-    if (cuerpo.password.length < 8 || cuerpo.password.length > 128) {
-      errores.password = "La contraseña debe tener entre 8 y 128 caracteres.";
+    if (!passwordValida(cuerpo.password)) {
+      errores.password = MENSAJE_PASSWORD;
     }
     if (!cuerpo.edad) errores.edad = "Debes confirmar que tienes al menos 14 años.";
     if (!cuerpo.privacidad) errores.privacidad = "Debes aceptar la política de privacidad y los términos del servicio.";

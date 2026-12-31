@@ -3,7 +3,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { conectar } from "../ayuda/base-datos.js";
+import { API_URL, CLAVE_ANONIMA, conectar } from "../ayuda/base-datos.js";
 import {
   BASE_URL,
   ES_REMOTO,
@@ -433,5 +433,58 @@ test.describe("S6 · abuso del correo", () => {
     } finally {
       await sql(`grant execute on function ${funcion} to service_role`);
     }
+  });
+});
+
+test.describe("S8 · longitud de la contraseña", () => {
+  const larga = "ñ".repeat(37); // 37 caracteres, 74 bytes
+
+  test("el alta y la recuperación rechazan más de 72 bytes", async ({
+    browser,
+    request,
+  }) => {
+    const nuevo = await dispositivo(browser);
+    const alta = await nuevo.post("/api/auth/registro", {
+      email: correoUnico(),
+      password: larga,
+      edad: true,
+      privacidad: true,
+    });
+    expect(alta.status()).toBe(422);
+
+    const email = await cuentaNueva(browser, request);
+    const correo = await pedirRecuperacion(browser, request, email);
+    const equipo = await dispositivo(browser);
+    await equipo.abrir(correo, "recovery");
+
+    const cambio = await equipo.post("/api/auth/restablecer", {
+      password: larga,
+    });
+
+    expect(cambio.status()).toBe(422);
+  });
+
+  test("el formulario avisa en vez de recortar la contraseña", async ({
+    page,
+  }) => {
+    await page.goto("/crear-cuenta");
+    await page.fill("#email", correoUnico());
+    await page.fill("#password", "a".repeat(80));
+    await expect(page.locator("#password")).toHaveValue("a".repeat(80));
+    await page.check("#edad");
+    await page.check("#privacidad");
+    await page.click("button[type='submit']");
+    await expect(page.locator('[data-error="password"]')).toContainText("72");
+  });
+
+  test("el proveedor tampoco admite menos de 8 caracteres", async ({
+    request,
+  }) => {
+    const respuesta = await request.post(`${API_URL}/auth/v1/signup`, {
+      headers: { apikey: CLAVE_ANONIMA },
+      data: { email: correoUnico(), password: "corta-7" },
+    });
+
+    expect(respuesta.status()).toBe(422);
   });
 });

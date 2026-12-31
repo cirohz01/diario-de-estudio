@@ -31,7 +31,6 @@ const usuario = Astro.locals.usuario;
           type="password"
           autocomplete="new-password"
           minlength="8"
-          maxlength="128"
           required
           autofocus
         />
@@ -42,10 +41,9 @@ const usuario = Astro.locals.usuario;
           type="password"
           autocomplete="new-password"
           minlength="8"
-          maxlength="128"
           required
         />
-        <p>Entre 8 y 128 caracteres. Puedes usar espacios.</p>
+        <p>Entre 8 y 72 caracteres. Puedes usar espacios.</p>
         <button type="submit">Guardar contraseña</button>
       </form>
     )
@@ -55,6 +53,8 @@ const usuario = Astro.locals.usuario;
 </Base>
 
 <script>
+  import { MENSAJE_PASSWORD, passwordValida } from "../lib/auth/validacion";
+
   const formulario =
     document.querySelector<HTMLFormElement>("#formulario-restablecer");
   const mensaje = document.querySelector<HTMLParagraphElement>("#mensaje")!;
@@ -72,8 +72,8 @@ const usuario = Astro.locals.usuario;
     const password = String(datos.get("password") ?? "");
     const password2 = String(datos.get("password2") ?? "");
 
-    if (password.length < 8 || password.length > 128) {
-      mostrar("La contraseña debe tener entre 8 y 128 caracteres.");
+    if (!passwordValida(password)) {
+      mostrar(MENSAJE_PASSWORD);
       formulario.querySelector<HTMLInputElement>("#password")?.focus();
       return;
     }
