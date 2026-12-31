@@ -7,6 +7,7 @@ import { conectar } from "../ayuda/base-datos.js";
 import {
   BASE_URL,
   ES_REMOTO,
+  URL_MAILPIT,
   borrarUsuario,
   correoUnico,
   esperarCorreo,
@@ -295,5 +296,142 @@ test.describe("S3 y S7 · cerrar sesión", () => {
 
     expect(vaciadas.length).toBeGreaterThan(0);
     for (const cookie of vaciadas) expect(cookie).toMatch(/Max-Age=0/i);
+  });
+});
+
+test.describe("S6 · abuso del correo", () => {
+  const ponerContador = (clave, contador) =>
+    sql(
+      `insert into public.limites (clave, ventana_inicio, contador)
+       values ($1, now(), $2)
+       on conflict (clave) do update set ventana_inicio = now(), contador = $2`,
+      [clave, contador],
+    );
+
+  const contador = async (clave) =>
+    (await sql("select contador from public.limites where clave = $1", [clave]))[0]
+      ?.contador ?? 0;
+
+  // La IP que ve el servidor local depende del entorno: se lee del contador.
+  const claveIp = async (prefijo) =>
+    (await sql("select clave from public.limites where clave like $1", [
+      `${prefijo}:%`,
+    ]))[0]?.clave;
+
+  async function correosPara(request, email) {
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    const respuesta = await request.get(`${URL_MAILPIT}/api/v1/messages?limit=200`);
+    const { messages = [] } = await respuesta.json();
+    return messages.filter((m) => m.To.some((d) => d.Address === email)).length;
+  }
+
+  const alta = (equipo, email) =>
+    equipo.post("/api/auth/registro", {
+      email,
+      password: CLAVE,
+      edad: true,
+      privacidad: true,
+    });
+
+  async function cuentaSinConfirmar(browser, request) {
+    const email = correoUnico();
+    creados.push(email);
+    const equipo = await dispositivo(browser);
+    expect((await alta(equipo, email)).status()).toBe(200);
+    await esperarCorreo(request, email, "email");
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    return email;
+  }
+
+  for (const [ruta, prefijo] of [
+    ["/api/auth/recuperar", "recuperar-ip"],
+    ["/api/auth/reenviar", "reenvio-ip"],
+  ]) {
+    test(`${ruta}: 10 por hora e IP`, async ({ browser }) => {
+      const equipo = await dispositivo(browser);
+      const pedir = () =>
+        equipo.post(ruta, { email: `nadie-${Math.random()}@ejemplo.test` });
+      expect((await pedir()).status()).toBe(200);
+      const clave = await claveIp(prefijo);
+      expect(clave).toBeTruthy();
+
+      await ponerContador(clave, 9);
+      expect((await pedir()).status()).toBe(200);
+      expect((await pedir()).status()).toBe(429);
+    });
+  }
+
+  test("una IP bloqueada no gasta el tope diario de los demás", async ({
+    browser,
+  }) => {
+    const equipo = await dispositivo(browser);
+    const pedir = () =>
+      equipo.post("/api/auth/recuperar", { email: "nadie@ejemplo.test" });
+    await pedir();
+    await ponerContador(await claveIp("recuperar-ip"), 10);
+    const antes = await contador("recuperar-total");
+
+    expect((await pedir()).status()).toBe(429);
+    expect(await contador("recuperar-total")).toBe(antes);
+  });
+
+  test("tope diario de recuperación: no se envía el correo", async ({
+    browser,
+    request,
+  }) => {
+    const email = await cuentaNueva(browser, request);
+    const antes = await correosPara(request, email);
+    await ponerContador("recuperar-total", 40);
+    const equipo = await dispositivo(browser);
+
+    const respuesta = await equipo.post("/api/auth/recuperar", { email });
+
+    expect(respuesta.status()).toBe(429);
+    expect(await correosPara(request, email)).toBe(antes);
+  });
+
+  test("tope diario de alta: no se crea la cuenta", async ({ browser }) => {
+    const email = correoUnico();
+    creados.push(email);
+    await ponerContador("alta-total", 40);
+    const equipo = await dispositivo(browser);
+
+    expect((await alta(equipo, email)).status()).toBe(429);
+    expect(
+      await sql("select 1 from auth.users where email = $1", [email]),
+    ).toHaveLength(0);
+  });
+
+  test("tope diario de reenvío: comparte el del alta y no envía", async ({
+    browser,
+    request,
+  }) => {
+    const email = await cuentaSinConfirmar(browser, request);
+    const antes = await correosPara(request, email);
+    await ponerContador("alta-total", 40);
+    const equipo = await dispositivo(browser);
+
+    const respuesta = await equipo.post("/api/auth/reenviar", { email });
+
+    expect(respuesta.status()).toBe(429);
+    expect(await correosPara(request, email)).toBe(antes);
+  });
+
+  test("sin contador de límites no se envía ningún correo", async ({
+    browser,
+  }) => {
+    const email = correoUnico();
+    creados.push(email);
+    const equipo = await dispositivo(browser);
+    const funcion = "public.consumir_limite(text, integer, integer)";
+    await sql(`revoke execute on function ${funcion} from service_role`);
+    try {
+      expect((await alta(equipo, email)).status()).toBe(503);
+      for (const ruta of ["/api/auth/recuperar", "/api/auth/reenviar"]) {
+        expect((await equipo.post(ruta, { email })).status()).toBe(503);
+      }
+    } finally {
+      await sql(`grant execute on function ${funcion} to service_role`);
+    }
   });
 });

@@ -3,6 +3,17 @@
 import type { APIContext } from "astro";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+// Correos (spec 002, S6). Los topes diarios dejan margen bajo los 100 correos
+// al día del plan de envío.
+export const TOPE_DIARIO_CORREOS = 40;
+export const PETICIONES_DE_CORREO_POR_IP = 10;
+export const UN_DIA = 24 * 60 * 60;
+
+export const SIN_LIMITES =
+  "Ahora no podemos enviar el correo. Inténtalo más tarde.";
+export const TOPE_ALCANZADO =
+  "Hoy no se pueden enviar más correos. Inténtalo mañana.";
+
 // Devuelve true si la petición entra dentro del límite.
 export async function consumirLimite(
   admin: SupabaseClient,

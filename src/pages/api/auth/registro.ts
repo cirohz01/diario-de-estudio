@@ -2,7 +2,14 @@ import type { APIRoute } from "astro";
 
 import { mensajeDeAuth, validarAlta } from "../../../lib/auth/validacion";
 import { leerEntorno } from "../../../lib/entorno";
-import { consumirLimite, ipDelCliente } from "../../../lib/limites";
+import {
+  SIN_LIMITES,
+  TOPE_ALCANZADO,
+  TOPE_DIARIO_CORREOS,
+  UN_DIA,
+  consumirLimite,
+  ipDelCliente,
+} from "../../../lib/limites";
 import { errorJson, json, leerCuerpo } from "../../../lib/respuestas";
 import { crearClienteAdmin } from "../../../lib/supabase/admin";
 import { crearClienteServidor } from "../../../lib/supabase/servidor";
@@ -35,8 +42,14 @@ export const POST: APIRoute = async (contexto) => {
         429,
       );
     }
+
+    // El tope común va al final: una IP ya bloqueada no lo gasta.
+    if (!(await consumirLimite(admin, "alta-total", TOPE_DIARIO_CORREOS, UN_DIA))) {
+      return errorJson(TOPE_ALCANZADO, 429);
+    }
   } catch {
-    // Si el límite falla, no se bloquea el alta: es una protección, no un requisito.
+    // Sin contador no se envía correo: fallar abierto permitiría el abuso.
+    return errorJson(SIN_LIMITES, 503);
   }
 
   const supabase = crearClienteServidor(

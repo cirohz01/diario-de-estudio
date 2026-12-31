@@ -40,3 +40,4 @@
 - 2026-12-27 (usuario): segunda copia de la clave `age` en gestor de contraseñas y probada; aviso de ausencia del Heartbeat probado; export mensual máx. 3 y ≤ 90 días (`copias.md`). UptimeRobot está en plan Solo (renueva 2027-01-21): revisar frente al objetivo de 0 €/mes.
 - `astro.config.mjs` lleva `session: false`: sin él el adaptador añade un KV `SESSION` y el despliegue de staging fallaba (`must have a namespace_id`, 10021). Tras cada push, mirar que el check de Workers Builds salga en verde.
 - La CLI de Supabase de este equipo está enlazada a **producción**: indicar siempre el proyecto con `--remote=<ref>` y hacer antes `--dry-run`. `0006` aplicada en staging y prod (2026-12-29).
+- Correos: topes diarios `alta-total` (altas y reenvíos) y `recuperar-total`, 40 cada uno, más 10/h por IP; si falla el contador no se envía. Si se agotan, borrar esa fila de `public.limites`.

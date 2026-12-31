@@ -2,7 +2,15 @@ import type { APIRoute } from "astro";
 
 import { emailValido, normalizarEmail } from "../../../lib/auth/validacion";
 import { leerEntorno } from "../../../lib/entorno";
-import { consumirLimite } from "../../../lib/limites";
+import {
+  PETICIONES_DE_CORREO_POR_IP,
+  SIN_LIMITES,
+  TOPE_ALCANZADO,
+  TOPE_DIARIO_CORREOS,
+  UN_DIA,
+  consumirLimite,
+  ipDelCliente,
+} from "../../../lib/limites";
 import { errorJson, json, leerCuerpo } from "../../../lib/respuestas";
 import { crearClienteAdmin } from "../../../lib/supabase/admin";
 import { crearClienteServidor } from "../../../lib/supabase/servidor";
@@ -26,6 +34,13 @@ export const POST: APIRoute = async (contexto) => {
   try {
     const admin = crearClienteAdmin(entorno);
 
+    const ip = ipDelCliente(contexto);
+    if (!(await consumirLimite(admin, `reenvio-ip:${ip}`, PETICIONES_DE_CORREO_POR_IP, 3600))) {
+      return errorJson("Demasiadas peticiones desde esta conexión. Espera una hora.", 429, {
+        reintentar_en: 3600,
+      });
+    }
+
     const porMinuto = await consumirLimite(
       admin,
       `reenvio-min:${email}`,
@@ -44,8 +59,14 @@ export const POST: APIRoute = async (contexto) => {
         reintentar_en: 3600,
       });
     }
+
+    // El mismo tope que las altas, y al final para que los bloqueos no lo gasten.
+    if (!(await consumirLimite(admin, "alta-total", TOPE_DIARIO_CORREOS, UN_DIA))) {
+      return errorJson(TOPE_ALCANZADO, 429);
+    }
   } catch {
-    // Sin límite disponible, se permite el reenvío.
+    // Sin contador no se envía correo: fallar abierto permitiría el abuso.
+    return errorJson(SIN_LIMITES, 503);
   }
 
   const supabase = crearClienteServidor(
