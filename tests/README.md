@@ -61,6 +61,11 @@ Chromium (no se ejecuta aparte). **Safari/WebKit e iOS no están cubiertos**
 BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js
 ```
 
+Las contraseñas de Ana y Bruno en staging no están en el repositorio: antes de
+lanzarlo define `E2E_ANA_PASSWORD` y `E2E_BRUNO_PASSWORD` en la terminal (desde
+el gestor de contraseñas; no las guardes en archivos del proyecto). Si falla, la
+traza de `test-results/` las contiene: no la compartas.
+
 `remoto.spec.js` no crea sesiones ni cuentas y hace como máximo 2 inicios de
 sesión (límite de staging: 5/15 min por email e IP): comprueba el diario de
 Ana con objetivo y barra, el aislamiento con Bruno, el mapa por teclado, axe

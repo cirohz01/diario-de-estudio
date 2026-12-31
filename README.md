@@ -72,6 +72,9 @@ El humo E2E de solo lectura se apunta a staging sin arrancar servidor local:
 BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js
 ```
 
+Requiere `E2E_ANA_PASSWORD` y `E2E_BRUNO_PASSWORD` en el entorno (ver
+[`tests/README.md`](tests/README.md)).
+
 Variables por entorno, migraciones, lista de comprobación y rollback en [`docs/runbooks/despliegue.md`](docs/runbooks/despliegue.md); copias en [`docs/runbooks/copias.md`](docs/runbooks/copias.md), restauración en [`docs/runbooks/restauracion.md`](docs/runbooks/restauracion.md) y pausa en [`docs/runbooks/pausa.md`](docs/runbooks/pausa.md).
 
 ## Estructura

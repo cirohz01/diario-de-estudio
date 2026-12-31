@@ -50,7 +50,7 @@ Web personal multiusuario para registrar sesiones de estudio y mantener la racha
 - Tests de lógica pura y unitarios: `npm test` desde la raíz (240 casos: 90 del legado + unitarios).
 - Tests de API/RLS/sesiones: `npm run test:api` con Supabase local arrancado (58 casos).
 - E2E local: `npm run test:e2e` con Supabase local y seed (Chromium + Firefox → 11 passed + 1 skipped; Firefox se instala con `npx playwright install firefox`).
-- E2E remoto (staging, solo lectura): `BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js` (solo `chromium`, 1 test, máx. 2 logins).
+- E2E remoto (staging, solo lectura): `BASE_URL=https://staging.estudiaza.win E2E_REMOTO=1 npx playwright test tests/e2e/remoto.spec.js` (solo `chromium`, 1 test, máx. 2 logins; requiere `E2E_ANA_PASSWORD` y `E2E_BRUNO_PASSWORD`).
 - `npm audit`: 0 con los `overrides` de `svgo` (`css-select@7.0.0`, `css-what@8.1.0`); revisar al actualizar Astro.
 - Supabase local: `npx supabase start`, `npx supabase db reset`, `npx supabase stop`. Tras cambiar `config.jsonc` hay que parar y arrancar, no basta `db reset`. No usar `npm install -g supabase`: en Actions/CI usar `supabase/setup-cli@v3` (CLI `^3.6`).
 - Migración: `node scripts/importar.js --email ... --archivo ... --dry-run`.

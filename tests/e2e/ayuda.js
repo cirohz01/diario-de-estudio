@@ -13,10 +13,22 @@ export const ES_REMOTO = Boolean(process.env.BASE_URL);
 export const URL_MAILPIT =
   process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
+// En local valen las del seed. En remoto se leen del entorno: el repositorio es
+// público y las cuentas de staging no pueden usar contraseñas escritas en él.
+function claveDePrueba(variable, local) {
+  return ES_REMOTO ? (process.env[variable] ?? "") : local;
+}
+
 export const ANA_EMAIL = "ana@ejemplo.test";
-export const ANA_PASSWORD = "clave-de-ana-1";
+export const ANA_PASSWORD = claveDePrueba(
+  "E2E_ANA_PASSWORD",
+  "clave-de-ana-1",
+);
 export const BRUNO_EMAIL = "bruno@ejemplo.test";
-export const BRUNO_PASSWORD = "clave-de-bruno-1";
+export const BRUNO_PASSWORD = claveDePrueba(
+  "E2E_BRUNO_PASSWORD",
+  "clave-de-bruno-1",
+);
 
 // Fecha local AAAA-MM-DD sin pasar por UTC.
 export function hoyLocal(fecha = new Date()) {

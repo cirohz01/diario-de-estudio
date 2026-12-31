@@ -226,6 +226,20 @@ npx supabase db push --remote --yes
 - No se edita una migración ya aplicada; se añade una nueva.
 - `supabase/seed.sql` solo va a local (o a staging si se decide para E2E);
   nunca a producción.
+- **Nota 2026-12-30:** las contraseñas del seed son públicas (repositorio
+  público). Las cuentas de staging llevan otras, guardadas en el gestor de
+  contraseñas; si se vuelve a cargar el seed en staging, cambiarlas de nuevo en
+  el SQL Editor del proyecto `staging` y borrar la consulta guardada:
+
+  ```sql
+  update auth.users
+     set encrypted_password = extensions.crypt('CONTRASEÑA_NUEVA', extensions.gen_salt('bf'))
+   where email = 'ana@ejemplo.test'; -- repetir con bruno@ejemplo.test
+
+  delete from auth.sessions
+   where user_id in (select id from auth.users
+                      where email in ('ana@ejemplo.test', 'bruno@ejemplo.test'));
+  ```
 
 ## Configuración remota (no viaja con las migraciones)
 

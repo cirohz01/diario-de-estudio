@@ -58,6 +58,11 @@ test.describe("Humo remoto de staging (solo lectura)", () => {
   test("diario, objetivo, aislamiento, mapa, axe y responsive", async ({
     browser,
   }) => {
+    expect(
+      Boolean(ANA_PASSWORD && BRUNO_PASSWORD),
+      "Define E2E_ANA_PASSWORD y E2E_BRUNO_PASSWORD (ver tests/README.md)",
+    ).toBe(true);
+
     const contextoAna = await browser.newContext({ baseURL: BASE_URL });
     const contextoBruno = await browser.newContext({ baseURL: BASE_URL });
     const ana = await contextoAna.newPage();
