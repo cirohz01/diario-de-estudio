@@ -43,3 +43,4 @@
 - Correos: topes diarios `alta-total` (altas y reenvíos) y `recuperar-total`, 40 cada uno, más 10/h por IP; si falla el contador no se envía. Si se agotan, borrar esa fila de `public.limites`.
 - Override `ws: ^8.23.2` (avisos GHSA-rx28-c24h-x234 y GHSA-w7p6-25gg-jppr, vía `wrangler`/adaptador): retirar cuando las herramientas ya lo traigan. El CI solo corre en `main` y en PR: antes de subir, pasar `npm audit`.
 - Contraseña (2026-12-30): mínimo 8 y máximo 72 bytes al crear o cambiar; el login no valida longitud. El mínimo de los proyectos alojados se ajusta en el panel (el usuario puso 8 en staging y prod).
+- Spec 002 de seguridad completa (`specs/002-seguridad/`). En staging y prod están activadas a mano la reautenticación y la contraseña actual al cambiarla; si falla la recuperación, mirar ahí primero.

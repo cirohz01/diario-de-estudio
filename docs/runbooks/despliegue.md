@@ -265,6 +265,12 @@ valores por defecto):
 - La config remota se empuja con un config temporal fuera del repo y
   `--remote=<ref>` (ver `tasks.md`, T10); no empujar nunca el config local tal
   cual.
+- **Nota 2026-12-30 (ajustes manuales en el panel, staging y producción):**
+  longitud mínima de contraseña 8. En Authentication → Sign In / Providers →
+  Email, activadas «Require reauthentication when changing password» y
+  «Require current password when changing password». El usuario probó la
+  recuperación con correo real en ambos entornos con los dos ajustes activos.
+  Si la recuperación empieza a fallar al guardar, revisar primero el segundo.
 
 ---
 
